@@ -1,22 +1,7 @@
 import type { Metadata } from "next";
-import { Inter_Tight, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { IMPACT_BOOT_SCRIPT } from "@/lib/impact";
 import { PRELOAD_BOOT_SCRIPT } from "@/lib/preload";
-
-const interTight = Inter_Tight({
-  variable: "--font-sans",
-  subsets: ["latin"],
-  display: "swap",
-  weight: ["400", "500"],
-});
-
-const jetBrainsMono = JetBrains_Mono({
-  variable: "--font-mono",
-  subsets: ["latin"],
-  display: "swap",
-  weight: ["400", "500"],
-});
 
 export const metadata: Metadata = {
   title: "Statistics Story AI — Ubah Angka Menjadi Cerita",
@@ -63,10 +48,16 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${interTight.variable} ${jetBrainsMono.variable} scroll-smooth`}
+      className="scroll-smooth"
       suppressHydrationWarning
     >
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
+          rel="stylesheet"
+        />
         <script dangerouslySetInnerHTML={{ __html: IMPACT_BOOT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: PRELOAD_BOOT_SCRIPT }} />
       </head>

@@ -186,6 +186,29 @@ class ApiService {
     }
   }
 
+  /// Kirim angka statistik siap pakai (Deskriptif, Uji t, Korelasi, Regresi)
+  Future<AnalysisRecord> submitReadyStats({
+    required int analysisId,
+    required Map<String, dynamic> readyStatsPayload,
+    required String jenisAnalisis,
+    String? datasetName,
+  }) async {
+    try {
+      final response = await _dio.post(
+        '/api/v1/analyses/$analysisId/dataset',
+        data: {
+          'nama_dataset': datasetName ?? 'Statistik Siap Pakai ($jenisAnalisis)',
+          'format_data': 'json',
+          'sumber_input': 'siap_pakai',
+          'data_siap_pakai': readyStatsPayload,
+        },
+      );
+      return AnalysisRecord.fromJson(Map<String, dynamic>.from(response.data));
+    } on DioException catch (e) {
+      throw _parseError(e);
+    }
+  }
+
   /// Ekstraksi tabel data dari gambar menggunakan AI Vision (Gemini / Groq)
   Future<Map<String, dynamic>> extractTableFromImage({
     required Uint8List fileBytes,
@@ -285,6 +308,22 @@ class ApiService {
     try {
       final response = await _dio.get('/api/v1/analyses/$analysisId');
       return AnalysisRecord.fromJson(Map<String, dynamic>.from(response.data));
+    } on DioException catch (e) {
+      throw _parseError(e);
+    }
+  }
+
+  /// Generate Narasi AI untuk PivotTable & PivotChart (ID/EN)
+  Future<Map<String, dynamic>> generatePivotNarrative(
+    Map<String, dynamic> payload,
+  ) async {
+    try {
+      final response = await _dio.post(
+        '/api/v1/pivot/narrative',
+        data: payload,
+        options: Options(receiveTimeout: const Duration(seconds: 90)),
+      );
+      return Map<String, dynamic>.from(response.data);
     } on DioException catch (e) {
       throw _parseError(e);
     }

@@ -46,7 +46,17 @@ export const ConfigStep: React.FC<ConfigStepProps> = ({
   onProceedToRun,
   isLoading,
 }) => {
-  const [selectedType, setSelectedType] = useState<AnalysisType>(initialType);
+  const isReadyStats = dataset.sumber_input === "siap_pakai";
+  const VALID_TYPES: AnalysisType[] = ["deskriptif", "uji_t", "korelasi", "regresi"];
+  const readyStatsKind: AnalysisType | null = (() => {
+    if (!isReadyStats) return null;
+    const cand =
+      (dataset.data_siap_pakai?.jenis as AnalysisType | undefined) ||
+      (dataset.kolom?.[0] as AnalysisType | undefined);
+    return cand && VALID_TYPES.includes(cand) ? cand : initialType;
+  })();
+
+  const [selectedType, setSelectedType] = useState<AnalysisType>(readyStatsKind || initialType);
 
   // Kolom-kolom dataset
   const columns = dataset.kolom || [];
@@ -85,10 +95,14 @@ export const ConfigStep: React.FC<ConfigStepProps> = ({
     initialConfig?.kolom_y || (numericColumns.length > 1 ? numericColumns[1] : columns[1] || columns[0])
   );
 
-  // Sinkronisasi tipe jika diubah dari luar
+  // Sinkronisasi tipe jika diubah dari luar atau mengikuti jenis Statistik Siap Pakai
   useEffect(() => {
-    if (initialType) setSelectedType(initialType);
-  }, [initialType]);
+    if (readyStatsKind) {
+      setSelectedType(readyStatsKind);
+    } else if (initialType) {
+      setSelectedType(initialType);
+    }
+  }, [readyStatsKind, initialType]);
 
   // =========================================================================
   // PEMERIKSAAN DATA MINIMUM SECARA LANGSUNG (REAL-TIME CHECK)
@@ -209,7 +223,9 @@ export const ConfigStep: React.FC<ConfigStepProps> = ({
     if (!validationResult.isValid) return;
 
     let cfg: any;
-    if (selectedType === "deskriptif") {
+    if (isReadyStats) {
+      cfg = { ready_stats_mode: true, jenis: selectedType };
+    } else if (selectedType === "deskriptif") {
       cfg = { kolom_ringkasan: descCols } as DescriptiveConfig;
     } else if (selectedType === "uji_t") {
       cfg = { kolom_nilai: tTestValCol, kolom_kelompok: tTestGrpCol } as TTestConfig;
@@ -255,7 +271,7 @@ export const ConfigStep: React.FC<ConfigStepProps> = ({
       type: "regresi",
       label: "Regresi Sederhana",
       icon: TrendingUp,
-      color: "#003BFF",
+      color: "#000000",
       desc: "Membuat rumus prediksi nilai variabel Y berdasarkan pengaruh variabel X",
     },
   ];
@@ -287,64 +303,95 @@ export const ConfigStep: React.FC<ConfigStepProps> = ({
       )}
 
       {/* 4 KARTU JENIS ANALISIS (FR-06) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {typesList.map((t) => {
-          const Icon = t.icon;
-          const isSelected = selectedType === t.type;
-          return (
+      <div className="space-y-2">
+        {isReadyStats && (
+          <div className="border border-black bg-[#EBEB00]/40 px-3 py-2 font-mono-tech text-[11px] text-black flex items-center justify-between gap-2">
+            <span>
+              <strong>MODE STATISTIK SIAP PAKAI:</strong> Jenis uji mengikuti angka yang Anda simpan pada Langkah 1.
+            </span>
             <button
-              key={t.type}
               type="button"
-              disabled={isLocked}
-              onClick={() => setSelectedType(t.type)}
-              className={`p-5 border-2 text-left transition-all relative flex flex-col justify-between ${
-                isSelected
-                  ? "border-black bg-white shadow-[6px_6px_0px_#003BFF]"
-                  : "border-black/30 bg-white/70 hover:bg-white hover:border-black shadow-[3px_3px_0px_#000000]"
-              } ${isLocked ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+              onClick={onBack}
+              className="underline font-bold hover:text-[#003BFF] shrink-0"
             >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <div
-                    className="w-9 h-9 border border-black flex items-center justify-center"
-                    style={{ backgroundColor: t.color }}
-                  >
-                    <Icon className="w-4 h-4" style={{ color: t.type === "korelasi" ? "#000" : "#fff" }} />
-                  </div>
-                  {isSelected && (
-                    <span className="font-mono-tech text-[9px] uppercase font-bold px-1.5 py-0.5 bg-[#003BFF] text-white">
-                      DIPILIH
-                    </span>
-                  )}
-                </div>
-                <h4 className="font-mono-tech text-xs font-bold text-black uppercase">
-                  {t.label}
-                </h4>
-                <p className="font-sans text-[11px] text-black/70 leading-relaxed">
-                  {t.desc}
-                </p>
-              </div>
+              Ubah di Langkah 1
             </button>
-          );
-        })}
+          </div>
+        )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {typesList.map((t) => {
+            const Icon = t.icon;
+            const isSelected = selectedType === t.type;
+            const cardDisabled = isLocked || (isReadyStats && !isSelected);
+            return (
+              <button
+                key={t.type}
+                type="button"
+                disabled={cardDisabled}
+                onClick={() => setSelectedType(t.type)}
+                className={`p-5 border-2 text-left transition-all relative flex flex-col justify-between ${
+                  isSelected
+                    ? "border-black bg-white shadow-[6px_6px_0px_#003BFF]"
+                    : "border-black/30 bg-white/70 hover:bg-white hover:border-black shadow-[3px_3px_0px_#000000]"
+                } ${cardDisabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div
+                      className="w-9 h-9 border border-black flex items-center justify-center"
+                      style={{ backgroundColor: t.color }}
+                    >
+                      <Icon className="w-4 h-4" style={{ color: t.type === "korelasi" ? "#000" : "#fff" }} />
+                    </div>
+                    {isSelected && (
+                      <span className="font-mono-tech text-[9px] uppercase font-bold px-1.5 py-0.5 bg-[#003BFF] text-white">
+                        DIPILIH
+                      </span>
+                    )}
+                  </div>
+                  <h4 className="font-mono-tech text-xs font-bold text-black uppercase">
+                    {t.label}
+                  </h4>
+                  <p className="font-sans text-[11px] text-black/70 leading-relaxed">
+                    {t.desc}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* FORMULIR PEMILIH VARIABEL SESUAI JENIS */}
+      {/* FORMULIR PEMILIH VARIABEL SESUAI JENIS (ATAU RINGKASAN SIAP PAKAI) */}
       <div className="border border-black bg-white p-6 shadow-[6px_6px_0px_#000000] space-y-6">
         <div className="flex items-center justify-between border-b border-black pb-4">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 bg-[#003BFF] border border-black inline-block" />
             <h3 className="font-mono-tech text-xs font-bold uppercase text-black">
-              PEMILIH VARIABEL: {selectedType.replace("_", " ").toUpperCase()}
+              {isReadyStats
+                ? `PARAMETER STATISTIK SIAP PAKAI: ${selectedType.replace("_", " ").toUpperCase()}`
+                : `PEMILIH VARIABEL: ${selectedType.replace("_", " ").toUpperCase()}`}
             </h3>
           </div>
           <span className="font-mono-tech text-xs text-black/50">
-            Dataset: <strong>{dataset.nama_dataset || "Data"}</strong> ({columns.length} kolom, {dataset.total_baris} baris)
+            Dataset: <strong>{dataset.nama_dataset || "Data"}</strong>{" "}
+            {isReadyStats ? "(Statistik Siap Pakai)" : `(${columns.length} kolom, ${dataset.total_baris} baris)`}
           </span>
         </div>
 
+        {isReadyStats && (
+          <div className="p-4 border border-black bg-[#F9F9F9] space-y-2">
+            <div className="font-mono-tech text-xs font-bold text-black uppercase">
+              ANGKA HASIL HITUNG SIAP PAKAI TELAH SIAP DIPROSES
+            </div>
+            <p className="font-sans text-xs text-black/75 leading-relaxed">
+              Karena Anda memilih mode <strong>Statistik Siap Pakai</strong> pada Langkah 1, sistem tidak memerlukan pemilihan kolom tabel mentah lagi. Klik <strong>Simpan &amp; Lanjut ke Hasil</strong> di bawah untuk langsung menyusun kartu hasil, visualisasi, dan narasi AI.
+            </p>
+          </div>
+        )}
+
         {/* Pemilih untuk DESKRIPTIF */}
-        {selectedType === "deskriptif" && (
+        {!isReadyStats && selectedType === "deskriptif" && (
           <div className="space-y-4">
             <div>
               <label className="block font-mono-tech text-xs font-bold uppercase mb-2">
@@ -385,7 +432,7 @@ export const ConfigStep: React.FC<ConfigStepProps> = ({
         )}
 
         {/* Pemilih untuk UJI T */}
-        {selectedType === "uji_t" && (
+        {!isReadyStats && selectedType === "uji_t" && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block font-mono-tech text-xs font-bold uppercase mb-1">
@@ -432,7 +479,7 @@ export const ConfigStep: React.FC<ConfigStepProps> = ({
         )}
 
         {/* Pemilih untuk KORELASI */}
-        {selectedType === "korelasi" && (
+        {!isReadyStats && selectedType === "korelasi" && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block font-mono-tech text-xs font-bold uppercase mb-1">
@@ -473,7 +520,7 @@ export const ConfigStep: React.FC<ConfigStepProps> = ({
         )}
 
         {/* Pemilih untuk REGRESI */}
-        {selectedType === "regresi" && (
+        {!isReadyStats && selectedType === "regresi" && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block font-mono-tech text-xs font-bold uppercase mb-1">

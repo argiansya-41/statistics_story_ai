@@ -36,9 +36,9 @@ const PillarCard: React.FC<{ pillar: Pillar; index: number }> = ({
     }));
 
     const PILLAR_REACTIONS = [
-      { who: "sigi", face: "happy", text: { id: "Kesimpulan siap pakai, tinggal salin!", en: "Ready-to-use conclusions, just copy!" } },
-      { who: "mu", face: "smile", text: { id: "Penjelasanku hanya bersumber dari panduan yang valid.", en: "My explanations only come from valid guides." } },
-      { who: "quin", face: "cool", text: { id: "Cukup unggah data. Tanpa kode, tanpa ribet.", en: "Just upload data. No code, no fuss." } },
+      { who: "sigi", face: "happy", text: { id: "Kesimpulan & rekomendasi siap pakai!", en: "Ready-to-use insights & recommendations!" } },
+      { who: "mu", face: "smile", text: { id: "Tenang, narasiku mengikuti angka hasil hitungmu!", en: "Don't worry, my narrative follows your real computed numbers!" } },
+      { who: "quin", face: "cool", text: { id: "Unggah data, foto tabel, atau susun Pivot tanpa kode!", en: "Upload data, snap a table, or build a Pivot — no code!" } },
     ] as const;
     emitMascot({ section: "masalah", ...PILLAR_REACTIONS[index] });
   };

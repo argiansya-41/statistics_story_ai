@@ -6,6 +6,7 @@ import { api } from "@/lib/api/analysesApi";
 import type { AnalysisRecord, AnalysisType } from "@/lib/types/analysis";
 import { DeleteConfirmModal } from "@/components/analysis/DeleteConfirmModal";
 import { Mascot } from "@/components/ui/Mascot";
+import { formatTanggalLokal } from "@/lib/dateUtils";
 import {
   Search,
   Trash2,
@@ -84,10 +85,13 @@ export default function RiwayatPage() {
     }
   };
 
-  // Client-side filter berdasarkan jenis analisis
+  // Hanya tampilkan riwayat analisis yang sudah memiliki hasil / selesai (tanpa draf kosong)
   const filteredRecords = useMemo(() => {
-    if (selectedType === "all") return records;
-    return records.filter((r) => r.jenis_analisis === selectedType);
+    const completedOnly = records.filter(
+      (r) => r.status === "selesai" || Boolean(r.hasil)
+    );
+    if (selectedType === "all") return completedOnly;
+    return completedOnly.filter((r) => r.jenis_analisis === selectedType);
   }, [records, selectedType]);
 
   const totalPages = Math.ceil(total / limit) || 1;
@@ -101,7 +105,7 @@ export default function RiwayatPage() {
       case "korelasi":
         return { label: "Korelasi Pearson", color: "bg-[#EBEB00] text-black" };
       case "regresi":
-        return { label: "Regresi Linear", color: "bg-[#003BFF] text-white" };
+        return { label: "Regresi Linear", color: "bg-black text-white" };
       default:
         return { label: type, color: "bg-black text-white" };
     }
@@ -305,25 +309,13 @@ export default function RiwayatPage() {
                       {badge.label}
                     </span>
                     <span
-                      className={`font-mono-tech text-[10px] uppercase font-bold px-2 py-0.5 border border-black ${
-                        item.status === "selesai"
-                          ? "bg-[#00D084] text-black"
-                          : item.status === "diproses"
-                          ? "bg-[#EBEB00] text-black"
-                          : "bg-[#FF2E2E] text-white"
-                      }`}
+                      className="font-mono-tech text-[10px] uppercase font-bold px-2 py-0.5 border border-black bg-[#00D084] text-black"
                     >
-                      {item.status}
+                      SELESAI
                     </span>
                     <span className="font-mono-tech text-[11px] text-black/50 flex items-center gap-1">
                       <Calendar className="w-3 h-3" />
-                      {new Date(item.tanggal).toLocaleDateString("id-ID", {
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {formatTanggalLokal(item.tanggal)}
                     </span>
                   </div>
 

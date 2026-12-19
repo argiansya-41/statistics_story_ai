@@ -336,21 +336,26 @@ def make_contoh_kasus(result: dict, lang: str = "id") -> list[str]:
     language = "Bahasa Indonesia" if lang == "id" else "English"
 
     prompt = f"""
-Kamu adalah asisten edukasi statistik untuk Statistics Story AI.
+Kamu adalah konsultan edukasi data dan mentor statistik praktis untuk aplikasi Statistics Story AI.
 
-Buat 2 sampai 3 contoh kasus atau analogi dunia nyata yang SANGAT MUDAH DIPAHAMI mahasiswa/pemula.
-Analogi harus menggambarkan hasil statistik berikut ke situasi nyata sehari-hari (misalnya: waktu belajar vs nilai, latihan olahraga vs kebugaran, biaya iklan vs penjualan, dll).
+Berdasarkan hasil kalkulasi statistik berikut, berikan 2 sampai 3 REKOMENDASI AKSI NYATA yang sangat mudah dipahami oleh orang awam, pelajar, maupun pengambil keputusan.
+Gunakan bahasa Indonesia yang santai, jelas, mengalir, dan ramah seperti mengobrol dengan rekan kerja yang ingin tahu "Langkah konkret apa yang harus kita ambil setelah melihat angka ini?".
+
+HINDARI bahasa yang kaku seakan-akan untuk skripsi atau birokrasi! Jangan gunakan kata-kata sulit seperti:
+- 'disparitas' (ganti dengan: 'perbedaan nilai' atau 'kesenjangan')
+- 'intervensi' (ganti dengan: 'bimbingan', 'bantuan', atau 'pendampingan')
+- 'implikasi metodologis' (ganti dengan: 'manfaat nyata' atau 'langkah tindak lanjut')
+- 'ko-variasi linear' (ganti dengan: 'berjalan seirama' atau 'bergerak bersamaan')
+
+FORMAT WAJIB SETIAP REKOMENDASI:
+1. Kalimat pembuka (Skenario & Temuan Data): Jelaskan kondisi riil variabel data secara lugas tanpa basa-basi (contoh: "Sebagian besar nilai math score berada di sekitar angka 66 dengan rentang 0 sampai 100...").
+2. Poin aksi pertama (awali dengan '- '): "Fokus Pendampingan: [langkah bantuan atau bimbingan bagi yang nilainya masih di bawah rata-rata]"
+3. Poin aksi kedua (awali dengan '- '): "Kurangi Kesenjangan: [langkah praktis untuk memperkecil jarak antara nilai terendah dan tertinggi]"
+4. Catatan penutup (awali dengan 'Pengingat Penting: '): Pesan kehati-hatian praktis dalam bahasa yang santai dan bersahabat.
 
 ATURAN PENTING:
-1. Gunakan bahasa santai, sederhana, dan ramah pemula ({language}).
-2. JANGAN membuat satu paragraf panjang yang bertumpuk!
-3. Format setiap contoh kasus secara terstruktur dan ringkas:
-   - Kalimat 1: Skenario analogi nyata (misal: "Ibarat memprediksi nilai ujian berdasarkan jam belajar per minggu...")
-   - Kalimat 2-3: Arti angka pentingnya secara sederhana (misal: "Setiap tambah 1 jam belajar, nilai diperkirakan naik 0.79 poin...")
-   - Kalimat 4: Kesimpulan praktis (misal: "Makin rajin belajar, nilai cenderung makin tinggi, meski ada faktor lain seperti kesehatan dan istirahat.")
-4. Jangan mengubah atau mengarang angka statistik dari data.
-5. Korelasi dan regresi tidak membuktikan sebab-akibat mutlak.
-6. Kembalikan HANYA JSON array berisi string (tanpa Markdown ```json```).
+1. Gunakan angka statistik yang akurat dari hasil tanpa mengarang angka baru, dan bulatkan ke 1-2 desimal (jangan pakai angka berdesimal panjang).
+2. Kembalikan HANYA JSON array berisi string (tanpa Markdown ```json```).
 
 Hasil analisis:
 {json.dumps(result, ensure_ascii=False, indent=2)}
@@ -376,10 +381,10 @@ Hasil analisis:
             if examples:
                 return examples[:3]
 
-        raise ValueError("Format contoh kasus tidak valid.")
+        raise ValueError("Format rekomendasi praktis tidak valid.")
 
     except Exception as exc:
-        print(f"AI case study error (tanpa fallback template): {exc}")
+        print(f"AI recommendation error (menggunakan template data-driven): {exc}")
         return []
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./statistics_story_ai.db")
@@ -620,6 +625,14 @@ def get_owned_analysis(
     return analysis
 
 
+def format_iso_timestamp(dt: datetime | None) -> str | None:
+    if not dt:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.isoformat()
+
+
 def analysis_response(item: Analysis) -> dict:
     return {
         "id_analisis": item.id_analisis,
@@ -627,7 +640,7 @@ def analysis_response(item: Analysis) -> dict:
         "nama_sesi": item.nama_sesi,
         "jenis_analisis": item.jenis_analisis,
         "status": item.status,
-        "tanggal": item.tanggal.isoformat() if item.tanggal else None,
+        "tanggal": format_iso_timestamp(item.tanggal),
         "disimpan": item.disimpan,
         "format_data": item.format_data,
         "sumber_input": item.sumber_input,
@@ -675,12 +688,319 @@ def dataframe_from_analysis(item: Analysis) -> pd.DataFrame:
     )
 
 
+ALLOWED_ANALYSIS_KINDS = {"deskriptif", "uji_t", "korelasi", "regresi"}
+
+
+def detect_ready_stats_kind(
+    data: dict | None,
+    nama_dataset: str | None = None,
+    fallback: str | None = None,
+) -> str:
+    if isinstance(data, dict):
+        explicit = str(
+            data.get("jenis") or data.get("jenis_analisis") or ""
+        ).strip().lower()
+        if explicit in ALLOWED_ANALYSIS_KINDS:
+            return explicit
+
+        if "ringkasan" in data or "hasil" in data or (
+            data.get("mean") is not None and data.get("median") is not None
+        ):
+            return "deskriptif"
+
+        if any(
+            data.get(k) is not None
+            for k in ("t", "t_statistic", "t_hitung", "kelompok_1", "kelompok1")
+        ):
+            return "uji_t"
+
+        if (
+            any(
+                data.get(k) is not None
+                for k in ("r", "koefisien_korelasi", "arah", "kekuatan")
+            )
+            and data.get("r_squared") is None
+        ):
+            return "korelasi"
+
+        if any(
+            data.get(k) is not None
+            for k in ("koefisien", "slope", "intercept", "intersep", "r_squared", "persamaan")
+        ):
+            return "regresi"
+
+    name_lower = str(nama_dataset or "").lower()
+    for candidate in ("uji_t", "korelasi", "regresi", "deskriptif"):
+        if candidate in name_lower or candidate.replace("_", " ") in name_lower:
+            return candidate
+
+    if fallback in ALLOWED_ANALYSIS_KINDS:
+        return str(fallback)
+    return "deskriptif"
+
+
+def _req_float(val: Any, field_name: str, fallback: float | None = None) -> float:
+    candidate = val if val is not None and val != "" else fallback
+    if candidate is None or candidate == "":
+        raise HTTPException(
+            status_code=400,
+            detail=f"Nilai '{field_name}' pada statistik siap pakai wajib diisi.",
+        )
+    try:
+        num = float(candidate)
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Nilai '{field_name}' harus berupa angka yang valid.",
+        )
+    if math.isnan(num) or math.isinf(num):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Nilai '{field_name}' tidak valid (NaN/Inf).",
+        )
+    return num
+
+
+def _req_int(val: Any, field_name: str, fallback: int | None = None) -> int:
+    num = _req_float(val, field_name, float(fallback) if fallback is not None else None)
+    return int(round(num))
+
+
+def calculate_ready_stats_analysis(data: dict, kind: str) -> dict:
+    resolved_kind = kind if kind in ALLOWED_ANALYSIS_KINDS else detect_ready_stats_kind(data)
+
+    if resolved_kind == "deskriptif":
+        raw_items = data.get("ringkasan")
+        if not isinstance(raw_items, list) or not raw_items:
+            raw_items = [data]
+
+        results: dict[str, dict[str, Any]] = {}
+        max_n = 0
+        for idx, entry in enumerate(raw_items):
+            if not isinstance(entry, dict):
+                continue
+            col_name = str(entry.get("kolom") or f"variabel_{idx + 1}").strip() or f"variabel_{idx + 1}"
+            n_val = _req_int(entry.get("n", entry.get("jumlah_data")), f"{col_name}.n", 2)
+            mean_val = _req_float(entry.get("mean"), f"{col_name}.mean")
+            median_val = _req_float(entry.get("median"), f"{col_name}.median", mean_val)
+            sd_val = _req_float(entry.get("standar_deviasi", entry.get("sd")), f"{col_name}.standar_deviasi", 0.0)
+            min_val = _req_float(entry.get("min", entry.get("minimum")), f"{col_name}.min", mean_val)
+            max_val = _req_float(entry.get("max", entry.get("maksimum")), f"{col_name}.max", mean_val)
+
+            if n_val < 2:
+                raise HTTPException(status_code=400, detail=f"Jumlah data (n) untuk '{col_name}' minimal 2.")
+            if sd_val < 0:
+                raise HTTPException(status_code=400, detail=f"Standar deviasi untuk '{col_name}' tidak boleh negatif.")
+            if min_val > max_val:
+                raise HTTPException(status_code=400, detail=f"Nilai minimum '{col_name}' tidak boleh melebihi maksimum.")
+
+            raw_modus = entry.get("modus")
+            if isinstance(raw_modus, list) and raw_modus:
+                modus_list = [clean_value(m) for m in raw_modus]
+            elif raw_modus is not None and raw_modus != "":
+                modus_list = [clean_value(raw_modus)]
+            else:
+                modus_list = [clean_value(median_val)]
+
+            max_n = max(max_n, n_val)
+            results[col_name] = {
+                "jumlah_data": n_val,
+                "mean": clean_value(mean_val),
+                "median": clean_value(median_val),
+                "modus": modus_list,
+                "minimum": clean_value(min_val),
+                "maksimum": clean_value(max_val),
+                "rentang": clean_value(max_val - min_val),
+                "varians": clean_value(sd_val ** 2),
+                "standar_deviasi": clean_value(sd_val),
+            }
+
+        if not results:
+            raise HTTPException(status_code=400, detail="Data deskriptif siap pakai kosong atau tidak valid.")
+
+        return {
+            "jenis_analisis": "deskriptif",
+            "sumber_input": "siap_pakai",
+            "jumlah_baris": max_n,
+            "jumlah_kolom": len(results),
+            "hasil": results,
+        }
+
+    if resolved_kind == "uji_t":
+        k1 = data.get("kelompok_1") if isinstance(data.get("kelompok_1"), dict) else {}
+        k2 = data.get("kelompok_2") if isinstance(data.get("kelompok_2"), dict) else {}
+
+        k1_name = str(k1.get("nama") or data.get("kelompok1") or "Kelompok 1").strip() or "Kelompok 1"
+        k2_name = str(k2.get("nama") or data.get("kelompok2") or "Kelompok 2").strip() or "Kelompok 2"
+
+        m1 = _req_float(k1.get("mean", data.get("mean_kelompok1")), "kelompok_1.mean")
+        m2 = _req_float(k2.get("mean", data.get("mean_kelompok2")), "kelompok_2.mean")
+        sd1 = _req_float(k1.get("sd", data.get("sd_kelompok1")), "kelompok_1.sd", 1.0)
+        sd2 = _req_float(k2.get("sd", data.get("sd_kelompok2")), "kelompok_2.sd", 1.0)
+        n1 = _req_int(k1.get("n", data.get("jumlah_kelompok1")), "kelompok_1.n")
+        n2 = _req_int(k2.get("n", data.get("jumlah_kelompok2")), "kelompok_2.n")
+        t_val = _req_float(data.get("t", data.get("t_statistic", data.get("t_hitung"))), "t")
+        df_val = _req_float(data.get("df"), "df", float(max(n1 + n2 - 2, 1)))
+        p_val = _req_float(data.get("p_value"), "p_value")
+
+        if df_val <= 0:
+            raise HTTPException(status_code=400, detail="Derajat kebebasan (df) harus lebih dari 0.")
+        if p_val < 0 or p_val > 1:
+            raise HTTPException(status_code=400, detail="Nilai p-value harus berada di rentang 0 sampai 1.")
+        if n1 < 2 or n2 < 2:
+            raise HTTPException(status_code=400, detail="Jumlah sampel (n) setiap kelompok minimal 2.")
+
+        diff_val = data.get("perbedaan_mean", data.get("selisih_mean"))
+        selisih = _req_float(diff_val, "perbedaan_mean", m1 - m2)
+
+        return {
+            "jenis_analisis": "uji_t",
+            "sumber_input": "siap_pakai",
+            "kelompok1": k1_name,
+            "kelompok2": k2_name,
+            "jumlah_kelompok1": n1,
+            "jumlah_kelompok2": n2,
+            "mean_kelompok1": clean_value(m1),
+            "mean_kelompok2": clean_value(m2),
+            "sd_kelompok1": clean_value(sd1),
+            "sd_kelompok2": clean_value(sd2),
+            "df": clean_value(df_val),
+            "selisih_mean": clean_value(selisih),
+            "t_statistic": clean_value(t_val),
+            "t_hitung": clean_value(t_val),
+            "p_value": clean_value(p_val),
+            "signifikan_05": bool(p_val < 0.05),
+            "metode": "Statistik siap pakai (ringkasan uji t)",
+        }
+
+    if resolved_kind == "korelasi":
+        r_val = _req_float(data.get("r", data.get("koefisien_korelasi")), "r")
+        p_val = _req_float(data.get("p_value"), "p_value")
+        n_val = _req_int(data.get("n", data.get("jumlah_data")), "n")
+        x_name = str(data.get("variabel_x") or data.get("kolom_x") or "X").strip() or "X"
+        y_name = str(data.get("variabel_y") or data.get("kolom_y") or "Y").strip() or "Y"
+
+        if r_val < -1 or r_val > 1:
+            raise HTTPException(status_code=400, detail="Koefisien korelasi (r) harus di rentang -1 sampai 1.")
+        if p_val < 0 or p_val > 1:
+            raise HTTPException(status_code=400, detail="Nilai p-value harus di rentang 0 sampai 1.")
+        if n_val < 3:
+            raise HTTPException(status_code=400, detail="Jumlah pasangan data korelasi minimal 3.")
+
+        abs_r = abs(r_val)
+        strength = data.get("kekuatan") or (
+            "sangat lemah" if abs_r < 0.20 else
+            "lemah" if abs_r < 0.40 else
+            "sedang" if abs_r < 0.60 else
+            "kuat" if abs_r < 0.80 else
+            "sangat kuat"
+        )
+        return {
+            "jenis_analisis": "korelasi",
+            "sumber_input": "siap_pakai",
+            "kolom_x": x_name,
+            "kolom_y": y_name,
+            "jumlah_data": n_val,
+            "koefisien_korelasi": clean_value(r_val),
+            "p_value": clean_value(p_val),
+            "kekuatan": str(strength).lower(),
+            "signifikan_05": bool(p_val < 0.05),
+        }
+
+    # resolved_kind == "regresi"
+    slope = _req_float(data.get("koefisien", data.get("slope")), "koefisien")
+    intercept = _req_float(data.get("intercept", data.get("intersep")), "intercept")
+    r2 = _req_float(data.get("r_squared"), "r_squared")
+    p_val = _req_float(data.get("p_value"), "p_value")
+    n_val = _req_int(data.get("n", data.get("jumlah_data")), "n")
+    x_name = str(data.get("variabel_x") or data.get("kolom_x") or "X").strip() or "X"
+    y_name = str(data.get("variabel_y") or data.get("kolom_y") or "Y").strip() or "Y"
+
+    if r2 < 0 or r2 > 1:
+        raise HTTPException(status_code=400, detail="Nilai R-squared harus di rentang 0 sampai 1.")
+    if p_val < 0 or p_val > 1:
+        raise HTTPException(status_code=400, detail="Nilai p-value harus di rentang 0 sampai 1.")
+    if n_val < 3:
+        raise HTTPException(status_code=400, detail="Jumlah data regresi minimal 3.")
+
+    r_est = math.sqrt(max(0.0, min(1.0, r2))) * (-1 if slope < 0 else 1)
+    persamaan = str(data.get("persamaan") or f"Y = {intercept:.4f} + {slope:.4f}X")
+    return {
+        "jenis_analisis": "regresi",
+        "sumber_input": "siap_pakai",
+        "kolom_x": x_name,
+        "kolom_y": y_name,
+        "jumlah_data": n_val,
+        "intersep": clean_value(intercept),
+        "intercept": clean_value(intercept),
+        "koefisien": clean_value(slope),
+        "slope": clean_value(slope),
+        "r_value": clean_value(r_est),
+        "r_squared": clean_value(r2),
+        "p_value": clean_value(p_val),
+        "standar_error": None,
+        "persamaan": persamaan,
+        "signifikan_05": bool(p_val < 0.05),
+    }
+
+
+def is_ready_stats_record(item: Analysis) -> bool:
+    if not isinstance(item.data_json, dict):
+        return False
+    if any(
+        isinstance(item.data_json.get(k), list)
+        for k in ("data_mentah", "data", "rows", "data_siap_pakai")
+    ):
+        return False
+    return item.sumber_input == "siap_pakai" or any(
+        k in item.data_json
+        for k in (
+            "jenis",
+            "ringkasan",
+            "t",
+            "t_statistic",
+            "r",
+            "koefisien",
+            "r_squared",
+            "kelompok_1",
+        )
+    )
+
+
 def build_dataset_summary(item: Analysis) -> dict | None:
     if not item.data_json:
         return None
     rows = item.data_json if isinstance(item.data_json, list) else []
     if not rows and isinstance(item.data_json, dict):
-        rows = item.data_json.get("data_mentah") or item.data_json.get("data") or item.data_json.get("data_siap_pakai") or []
+        candidate_rows = item.data_json.get("data_mentah") or item.data_json.get("data") or item.data_json.get("data_siap_pakai")
+        if isinstance(candidate_rows, list):
+            rows = candidate_rows
+
+    if not rows and is_ready_stats_record(item):
+        ready_kind = detect_ready_stats_kind(
+            item.data_json,
+            item.nama_dataset,
+            item.jenis_analisis,
+        )
+        return {
+            "nama_dataset": item.nama_dataset or f"Statistik Siap Pakai ({ready_kind})",
+            "format_data": item.format_data or "json",
+            "sumber_input": "siap_pakai",
+            "total_baris": 1,
+            "total_kolom": 1,
+            "kolom": [ready_kind],
+            "kolom_info": [
+                {
+                    "name": ready_kind,
+                    "type": "numeric",
+                    "sampleValues": [],
+                    "distinctCount": 1,
+                }
+            ],
+            "preview_baris": [{ready_kind: "Output Statistik Siap Pakai Terverifikasi"}],
+            "data_siap_pakai": item.data_json,
+        }
+
     if not isinstance(rows, list) or not rows:
         return None
 
@@ -742,25 +1062,40 @@ def choose_column(config: dict, keys: list[str]) -> str | None:
 
 
 def calculate_analysis(item: Analysis) -> dict:
-    df = dataframe_from_analysis(item)
     config = item.config_json or {}
     kind = item.jenis_analisis
+
+    if is_ready_stats_record(item):
+        resolved_kind = (
+            kind if kind in ALLOWED_ANALYSIS_KINDS
+            else detect_ready_stats_kind(item.data_json, item.nama_dataset)
+        )
+        return calculate_ready_stats_analysis(item.data_json, resolved_kind)
+
+    df = dataframe_from_analysis(item)
 
     if df.empty:
         raise HTTPException(status_code=400, detail="Dataset kosong.")
 
     if kind == "deskriptif":
-        requested = config.get("kolom") or config.get("variabel") or []
+        requested = (
+            config.get("kolom_ringkasan")
+            or config.get("kolom")
+            or config.get("variabel")
+            or []
+        )
         if isinstance(requested, str):
             requested = [requested]
 
-        columns = requested or list(
-            df.select_dtypes(include="number").columns
-        )
+        # Prioritaskan kolom yang secara spesifik dipilih oleh pengguna
+        columns = [str(c) for c in requested if str(c) in df.columns]
+        if not columns and not requested:
+            columns = [str(c) for c in df.select_dtypes(include="number").columns]
+
         if not columns:
             raise HTTPException(
                 status_code=400,
-                detail="Pilih setidaknya satu kolom numerik.",
+                detail="Pilih setidaknya satu kolom numerik yang valid.",
             )
 
         results = {}
@@ -1083,48 +1418,67 @@ def format_hasil_frontend(result: dict, kind: str | None) -> dict:
 
 def build_visualisasi(item: Analysis, result: dict) -> list[dict]:
     try:
-        df = dataframe_from_analysis(item)
-        kind = (item.jenis_analisis or "").lower()
+        is_ready_dict = is_ready_stats_record(item)
+        df = None if is_ready_dict else dataframe_from_analysis(item)
+        kind = (item.jenis_analisis or result.get("jenis_analisis") or "").lower()
         charts = []
 
         if kind == "deskriptif":
             for column, values in (result.get("hasil") or {}).items():
-                if column not in df.columns:
-                    continue
-                series = pd.to_numeric(
-                    df[column], errors="coerce"
-                ).dropna()
-                if series.empty:
-                    continue
+                if df is not None and column in df.columns:
+                    series = pd.to_numeric(
+                        df[column], errors="coerce"
+                    ).dropna()
+                    if series.empty:
+                        continue
 
-                import numpy as np
+                    import numpy as np
 
-                counts, edges = np.histogram(
-                    series,
-                    bins=min(10, max(3, int(len(series) ** 0.5))),
-                )
-                bins = [
-                    {
-                        "label": f"{edges[i]:.2f}–{edges[i + 1]:.2f}",
-                        "count": int(counts[i]),
-                        "min": float(edges[i]),
-                        "max": float(edges[i + 1]),
-                    }
-                    for i in range(len(counts))
-                ]
-                charts.append({
-                    "jenis_grafik": "histogram",
-                    "judul": f"Distribusi {column}",
-                    "label_x": str(column),
-                    "label_y": "Frekuensi",
-                    "data_grafik": {
-                        "bins": bins,
-                        "mean_marker": clean_value(series.mean()),
-                    },
-                })
+                    counts, edges = np.histogram(
+                        series,
+                        bins=min(10, max(3, int(len(series) ** 0.5))),
+                    )
+                    bins = [
+                        {
+                            "label": f"{edges[i]:.2f}–{edges[i + 1]:.2f}",
+                            "count": int(counts[i]),
+                            "min": float(edges[i]),
+                            "max": float(edges[i + 1]),
+                        }
+                        for i in range(len(counts))
+                    ]
+                    charts.append({
+                        "jenis_grafik": "histogram",
+                        "judul": f"Distribusi {column}",
+                        "label_x": str(column),
+                        "label_y": "Frekuensi",
+                        "data_grafik": {
+                            "bins": bins,
+                            "mean_marker": clean_value(series.mean()),
+                        },
+                    })
+                elif is_ready_dict and isinstance(values, dict):
+                    min_v = values.get("minimum")
+                    med_v = values.get("median")
+                    mean_v = values.get("mean")
+                    max_v = values.get("maksimum")
+                    nums = [v for v in (min_v, med_v, mean_v, max_v) if isinstance(v, (int, float))]
+                    if len(nums) == 4 and min(nums) >= 0:
+                        charts.append({
+                            "jenis_grafik": "batang",
+                            "judul": f"Ringkasan Statistik {column}",
+                            "label_x": "Metrik",
+                            "label_y": "Nilai",
+                            "data_grafik": {
+                                "kategori": ["Minimum", "Median", "Mean", "Maksimum"],
+                                "nilai": [clean_display_num(v, 2) for v in nums],
+                            },
+                        })
             return charts
 
         if kind in ("korelasi", "regresi"):
+            if df is None:
+                return []
             x_col = result.get("kolom_x")
             y_col = result.get("kolom_y")
             if x_col in df.columns and y_col in df.columns:
@@ -1145,21 +1499,31 @@ def build_visualisasi(item: Analysis, result: dict) -> list[dict]:
                     "data_grafik": {"points": points},
                 }
 
-                if (
-                    kind == "regresi"
-                    and len(pair)
-                    and result.get("koefisien") is not None
-                ):
-                    slope = result["koefisien"]
-                    intercept = result.get("intersep") or 0
-                    xmin = float(pair["x"].min())
-                    xmax = float(pair["x"].max())
-                    chart["data_grafik"]["line"] = {
-                        "x1": xmin,
-                        "y1": intercept + slope * xmin,
-                        "x2": xmax,
-                        "y2": intercept + slope * xmax,
-                    }
+                if len(pair) >= 2:
+                    slope = None
+                    intercept = None
+                    if kind == "regresi" and result.get("koefisien") is not None:
+                        slope = result["koefisien"]
+                        intercept = result.get("intersep") or 0
+                    elif kind == "korelasi":
+                        # Hitung garis tren linier untuk scatter plot korelasi agar arah hubungan terlihat jelas
+                        try:
+                            reg = stats.linregress(pair["x"], pair["y"])
+                            slope = float(reg.slope)
+                            intercept = float(reg.intercept)
+                        except Exception:
+                            slope = None
+                            intercept = None
+
+                    if slope is not None and intercept is not None:
+                        xmin = float(pair["x"].min())
+                        xmax = float(pair["x"].max())
+                        chart["data_grafik"]["line"] = {
+                            "x1": xmin,
+                            "y1": intercept + slope * xmin,
+                            "x2": xmax,
+                            "y2": intercept + slope * xmax,
+                        }
                 charts.append(chart)
             return charts
 
@@ -1190,8 +1554,22 @@ def build_visualisasi(item: Analysis, result: dict) -> list[dict]:
 
 
 
+def _format_num(val, decimals: int = 2) -> str:
+    """Format angka agar tidak memiliki desimal panjang tak beraturan (e.g. 15.163080096 -> 15.16)."""
+    if val is None:
+        return "0"
+    try:
+        f = float(val)
+        if f.is_integer():
+            return str(int(f))
+        formatted = f"{f:.{decimals}f}".rstrip("0").rstrip(".")
+        return formatted
+    except Exception:
+        return str(val)
+
+
 def make_contoh_kasus_template(result: dict, lang: str = "id") -> list[str]:
-    """Membuat analogi berdasarkan hasil analisis statistik."""
+    """Membuat rekomendasi aksi nyata berbasis variabel dataset dengan bahasa ramah pemula."""
     kind = result.get("jenis_analisis")
     hasil = result.get("hasil") or {}
 
@@ -1205,22 +1583,28 @@ def make_contoh_kasus_template(result: dict, lang: str = "id") -> list[str]:
             mean = values.get("mean")
             minimum = values.get("minimum", values.get("min"))
             maksimum = values.get("maksimum", values.get("max"))
+            std = values.get("standar_deviasi", values.get("std", 0))
+
+            m_str = _format_num(mean)
+            min_str = _format_num(minimum)
+            max_str = _format_num(maksimum)
+            std_str = _format_num(std)
 
             if lang == "en":
                 contoh.append(
-                    f"Real-world analogy: The variable {column} is like "
-                    f"measuring products in a shop. Its average is {mean}, "
-                    f"with values ranging from {minimum} to {maksimum}. "
-                    "The average describes the typical value, while the "
-                    "range shows how much the measurements vary."
+                    f"Actionable Recommendation for {column}: Most values cluster around {m_str} "
+                    f"(with a typical variation of ±{std_str} points, ranging from {min_str} to {max_str}). "
+                    f"- Targeted Support: Provide extra tutoring or guidance for individuals scoring below average ({m_str}) so they can catch up quickly. "
+                    f"- Narrow the Gap: The gap between the lowest score ({min_str}) and highest ({max_str}) is notable; focus on lifting the bottom group to make overall performance more balanced. "
+                    "Important Reminder: Average scores provide a current snapshot. Use them to prioritize who needs help first."
                 )
             else:
                 contoh.append(
-                    f"Analogi dunia nyata: Variabel {column} seperti "
-                    f"pengukuran ukuran produk di sebuah toko. Nilai "
-                    f"rata-ratanya {mean}, dengan rentang dari {minimum} "
-                    f"sampai {maksimum}. Rata-rata menggambarkan nilai "
-                    "umum, sedangkan rentang menunjukkan variasi data."
+                    f"Sebagian besar nilai {column} berkumpul di sekitar angka {m_str} "
+                    f"(dengan sebaran wajar ±{std_str} poin, dari rentang nilai {min_str} sampai {max_str}). "
+                    f"- Fokus Pendampingan: Berikan bimbingan ekstra atau latihan tambahan untuk mereka yang nilainya masih di bawah rata-rata ({m_str}) agar tidak tertinggal. "
+                    f"- Kurangi Kesenjangan: Jarak antara nilai terendah ({min_str}) dan tertinggi ({max_str}) cukup lebar. Prioritaskan membantu mereka yang di bawah agar kemampuan kelompok lebih merata. "
+                    "Pengingat Penting: Angka rata-rata ini adalah gambaran kondisi saat ini. Gunakan sebagai acuan untuk menentukan siapa yang paling membutuhkan bantuan lebih dulu."
                 )
 
         return contoh
@@ -1229,58 +1613,95 @@ def make_contoh_kasus_template(result: dict, lang: str = "id") -> list[str]:
         r = result.get("koefisien_korelasi")
         x = result.get("kolom_x", "variabel X")
         y = result.get("kolom_y", "variabel Y")
-        direction = (
-            "positif" if (r or 0) > 0 else "negatif"
-        )
+        direction = "searah (positif)" if (r or 0) > 0 else "berlawanan arah (negatif)"
+        kekuatan = result.get("kekuatan", "sangat kuat")
+        r_str = _format_num(r, 4)
 
         if lang == "en":
             return [
-                f"The relationship between {x} and {y} is like comparing "
-                f"study time and exam scores. The correlation is "
-                f"{direction} (r={r}). Correlation alone does not prove "
-                "that one variable causes the other."
+                f"{x} and {y} have a {kekuatan} {direction} relationship (correlation r = {r_str}). "
+                f"This means both metrics tend to move hand-in-hand: when {x} is higher, {y} is generally higher too. "
+                f"- Train Together: Design combined learning or activity sessions that cover both {x} and {y}, because improving one naturally reinforces the other. "
+                f"- Early Detection: If someone is struggling with {x}, check their {y} immediately so you can offer support before they fall further behind. "
+                "Important Reminder: Strong correlation means they move together, but does not prove one causes the other. Always check other surrounding factors."
             ]
 
         return [
-            f"Analogi dunia nyata: Hubungan antara {x} dan {y} seperti "
-            f"membandingkan waktu belajar dengan nilai ujian. Korelasinya "
-            f"bersifat {direction} (r={r}). Korelasi tidak otomatis "
-            "membuktikan bahwa satu variabel menyebabkan variabel lain."
+            f"Ada hubungan {direction} yang {kekuatan} (skor keeratan r = {r_str}) antara {x} dan {y}. "
+            f"Artinya, kedua hal ini berjalan seirama—jika {x} naik, biasanya {y} juga ikut meningkat. "
+            f"- Kembangkan Bersamaan: Buat program pelatihan atau belajar yang menggabungkan {x} dan {y} sekaligus, karena penguatan di satu bidang akan ikut mendorong bidang lainnya. "
+            f"- Deteksi Dini: Jika ada yang nilainya rendah di {x}, segera periksa juga nilai {y}-nya agar bisa langsung diberi bantuan sebelum ketinggalan lebih jauh. "
+            "Pengingat Penting: Hubungan erat ini menunjukkan keduanya sering muncul bersamaan, bukan berarti {x} adalah satu-satunya penyebab {y}. Tetap perhatikan faktor pendukung lainnya."
         ]
 
     if kind == "regresi":
         x = result.get("kolom_x", "variabel X")
         y = result.get("kolom_y", "variabel Y")
         r2 = result.get("r_squared") or 0
+        eq = result.get("persamaan", "Y = a + bX")
+        slope = result.get("slope", 0)
+        intercept = result.get("intercept", 0)
+        try:
+            r2_pct = round(float(r2) * 100, 2)
+        except Exception:
+            r2_pct = 0
+
+        r2_pct_str = _format_num(r2_pct, 1)
+        slope_str = _format_num(slope, 4)
+        intercept_str = _format_num(intercept, 4)
+        try:
+            d10 = _format_num(float(slope) * 10, 2)
+        except Exception:
+            d10 = "beberapa"
 
         if lang == "en":
             return [
-                f"Regression is like estimating how {y} may change when "
-                f"{x} changes. The model explains about "
-                f"{round(r2 * 100, 2)}% of the variation. This is an "
-                "estimate, not a guarantee."
+                f"The trend equation ({eq}) explains about {r2_pct_str}% of the pattern in {y} based on {x}. "
+                f"On average, every 1-point increase in {x} is projected to raise {y} by approximately {slope_str} points. "
+                f"- Set Realistic Goals: Use this formula to plan expected gains. For instance, raising {x} by 10 points is estimated to increase {y} by roughly {d10} points. "
+                f"- Starting Baseline: The base value ({intercept_str}) indicates the estimated starting score when {x} is at zero. Use it as a reference benchmark. "
+                "Important Reminder: This formula is an estimate based on past data trends. Individual results can vary due to other real-world factors."
             ]
 
         return [
-            f"Analogi dunia nyata: Regresi seperti memperkirakan perubahan "
-            f"{y} ketika {x} berubah. Model menjelaskan sekitar "
-            f"{round(r2 * 100, 2)}% variasi data. Hasil ini merupakan "
-            "perkiraan, bukan jaminan."
+            f"Rumus tren ini ({eq}) mampu menjelaskan sekitar {r2_pct_str}% pola perubahan pada {y} berdasarkan {x}. "
+            f"Rata-rata, setiap kenaikan 1 poin pada {x} diperkirakan akan menaikkan {y} sekitar {slope_str} poin. "
+            f"- Pasang Target Realistis: Manfaatkan rumus ini untuk merencanakan target capaian. Misalnya, jika berhasil menaikkan {x} sebesar 10 poin, nilai {y} diperkirakan ikut naik sekitar {d10} poin. "
+            f"- Tolok Ukur Awal: Nilai dasar awal (intersep {intercept_str}) adalah perkiraan nilai jika {x} bernilai nol. Jadikan angka ini patokan sebelum program dimulai. "
+            "Pengingat Penting: Rumus regresi ini adalah perkiraan berdasarkan pola data yang lalu. Hasil tiap orang bisa berbeda karena ada faktor lain di luar hitungan rumus."
         ]
 
     if kind == "uji_t":
+        k1 = result.get("kelompok1", "Kelompok 1")
+        k2 = result.get("kelompok2", "Kelompok 2")
+        m1 = result.get("mean_kelompok1", 0)
+        m2 = result.get("mean_kelompok2", 0)
+        sig = result.get("signifikan_05", False)
+        m1_str = _format_num(m1)
+        m2_str = _format_num(m2)
+        try:
+            m_diff = _format_num(abs(float(m1) - float(m2)))
+        except Exception:
+            m_diff = "beberapa"
+
+        higher = k1 if float(m1) >= float(m2) else k2
+        lower = k2 if float(m1) >= float(m2) else k1
+
         if lang == "en":
+            sig_msg = "a real difference that is statistically proven" if sig else "a difference that is likely due to normal fluctuation"
             return [
-                "This test is like comparing average exam scores between "
-                "two classes. It helps evaluate whether their average "
-                "scores differ statistically, but does not explain the cause."
+                f"Comparing {k1} (average {m1_str}) and {k2} (average {m2_str}) reveals a difference of about {m_diff} points, which is {sig_msg}. "
+                f"- Adopt Proven Methods: Find out what learning methods or habits work best in {higher}, then adapt and share them to help {lower}. "
+                f"- Focused Assistance: Provide extra guidance and dedicated study resources to {lower} to help bridge the performance gap. "
+                "Important Reminder: This comparison looks at group averages. Always look into the real challenges faced by individuals before taking major decisions."
             ]
 
+        sig_msg = "perbedaan nyata yang terbukti secara statistik" if sig else "perbedaan yang masih tergolong wajar (bukan perbedaan mutlak)"
         return [
-            "Analogi dunia nyata: Uji t seperti membandingkan rata-rata "
-            "nilai ujian dua kelas. Pengujian ini membantu menilai apakah "
-            "rata-rata kedua kelas berbeda secara statistik, tetapi "
-            "tidak otomatis menjelaskan penyebab perbedaannya."
+            f"Perbandingan menunjukkan {higher} (rata-rata {m1_str if higher == k1 else m2_str}) lebih unggul dibanding {lower} (rata-rata {m2_str if higher == k1 else m1_str}) dengan selisih sekitar {m_diff} poin. Hasil uji memastikan ini adalah {sig_msg}. "
+            f"- Tiru Praktik Terbaik: Cari tahu metode belajar atau cara kerja apa yang terbukti sukses di kelompok {higher}, lalu terapkan cara tersebut untuk membantu kelompok {lower}. "
+            f"- Bantuan Terarah: Berikan bimbingan tambahan dan perhatian lebih kepada kelompok {lower} agar jarak nilainya tidak semakin tertinggal. "
+            "Pengingat Penting: Angka ini membandingkan rata-rata kelompok. Tetap perhatikan kondisi dan kendala nyata masing-masing individu di lapangan."
         ]
 
     return []
@@ -1384,7 +1805,17 @@ def detail_analisis_frontend(item: Analysis, db: Session | None = None) -> dict:
 
     kind = item.jenis_analisis or raw.get("jenis_analisis")
     dataset_summary = build_dataset_summary(item)
-    has_real_result = bool(raw and (raw.get("hasil") or raw.get("ringkasan") or raw.get("koefisien_korelasi") or raw.get("r_squared") or raw.get("t_statistic") or raw.get("t_hitung")))
+    has_real_result = bool(
+        raw
+        and (
+            raw.get("hasil")
+            or raw.get("ringkasan")
+            or raw.get("koefisien_korelasi") is not None
+            or raw.get("r_squared") is not None
+            or raw.get("t_statistic") is not None
+            or raw.get("t_hitung") is not None
+        )
+    )
     return {
         **analysis_response(item),
         "dataset_input": dataset_summary,
@@ -1411,11 +1842,16 @@ def build_structured_academic_narrative(result: dict, lang: str = "id") -> str:
     if is_id:
         if kind == "deskriptif":
             hasil = result.get("hasil") or {}
-            n_rows = result.get("jumlah_baris") or 0
+            n_rows = result.get("jumlah_baris") or result.get("total_baris") or result.get("n") or 0
+            if not n_rows:
+                for v in hasil.values():
+                    if isinstance(v, dict) and "n" in v:
+                        n_rows = v["n"]
+                        break
             cols = [str(c) for c in hasil.keys()]
 
             p1 = (
-                f"### 1. Ringkasan Eksekutif & Lanskap Data\n\n"
+                f"### 1. Ringkasan Eksekutif & Karakteristik Data\n\n"
                 f"Dataset yang dianalisis mencakup {n_rows} baris observasi dengan parameter variabel: {', '.join(cols) if cols else 'numerik'}. "
                 f"Karakteristik seluruh observasi telah diolah secara komprehensif tanpa data yang hilang, "
                 f"memberikan landasan empiris yang kuat untuk memetakan dinamika sebaran dan perilaku nilai sentral."
@@ -1459,10 +1895,10 @@ def build_structured_academic_narrative(result: dict, lang: str = "id") -> str:
             )
 
             p4 = (
-                f"### 4. Implikasi Praktis & Rekomendasi Akademis\n\n"
-                f"- **Pemeriksaan Titik Ekstrem (Outlier)**: Lakukan evaluasi visual (Boxplot/IQR) untuk mendeteksi apakah nilai minimum/maksimum mempengaruhi estimasi parametrik.\n"
-                f"- **Segmentasi Lanjutan**: Pertimbangkan analisis sub-populasi untuk melihat perbedaan performa antar klaster data.\n"
-                f"- **Keterbatasan Eksploratif**: Statistik deskriptif memotret sebaran riil saat ini dan tidak ditujukan untuk membuktikan hubungan kausal sebab-akibat."
+                f"### 4. Rekomendasi Aksi Nyata & Langkah Praktis\n\n"
+                f"- **Pemeriksaan Titik Ekstrem (Outlier)**: Lakukan evaluasi visual (Boxplot/IQR) untuk mendeteksi apakah nilai minimum/maksimum mempengaruhi estimasi kelompok.\n"
+                f"- **Segmentasi Tindakan**: Pertimbangkan fokus evaluasi pada sub-kelompok yang berada di bawah nilai rata-rata guna mempersempit deviasi capaian.\n"
+                f"- **Pijakan Perencanaan**: Gunakan profil distribusi ini sebagai basis acuan data yang obyektif sebelum mengambil kebijakan intervensi."
             )
             return f"{p1}\n\n{p2}\n\n{p3}\n\n{p4}"
 
@@ -1482,7 +1918,7 @@ def build_structured_academic_narrative(result: dict, lang: str = "id") -> str:
             p1 = (
                 f"### 1. Konteks Hubungan Antar Variabel\n\n"
                 f"Eksplorasi hubungan linear dilakukan antara variabel **{x}** dan **{y}**. "
-                f"Tujuan utama pengujian ini adalah membuktikan apakah perubahan proporsional pada satu variabel berkaitan searah atau berlawanan arah dengan variabel pasangannya."
+                f"Tujuan pengujian ini adalah membuktikan apakah perubahan proporsional pada satu variabel berkaitan searah atau berlawanan arah dengan variabel pasangannya."
             )
             p2 = (
                 f"### 2. Evaluasi Arah, Kekuatan, & Signifikansi Hubungan\n\n"
@@ -1493,13 +1929,13 @@ def build_structured_academic_narrative(result: dict, lang: str = "id") -> str:
             p3 = (
                 f"### 3. Wawasan Kritis: Asosiasi Bukan Kausalitas\n\n"
                 f"Penting untuk diingat bahwa koefisien korelasi hanya merefleksikan ko-variasi linear dan BUKAN bukti hubungan sebab-akibat. "
-                f"Nilai keeratan ini tidak membuktikan bahwa perubahan pada {x} mengakibatkan perubahan pada {y}, melainkan dapat dipengaruhi oleh variabel laten lain."
+                f"Nilai keeratan ini tidak membuktikan bahwa perubahan pada {x} mengakibatkan perubahan pada {y}, melainkan dapat dipengaruhi oleh variabel pendukung lain."
             )
             p4 = (
-                f"### 4. Rekomendasi Metodologis & Langkah Lanjutan\n\n"
-                f"- **Inspeksi Diagram Pencar (Scatter Plot)**: Verifikasi linearitas data untuk memastikan ketiadaan pola non-linear atau distorsi pencilan.\n"
-                f"- **Pemeriksaan Variabel Pengganggu**: Teliti variabel konteks tambahan yang mungkin menjadi perantara asosiasi.\n"
-                f"- **Kelayakan Pemodelan Regresi**: Jika didukung teori yang kokoh, hubungan ini layak ditingkatkan ke analisis regresi linear."
+                f"### 4. Rekomendasi Aksi Nyata & Langkah Praktis\n\n"
+                f"- **Langkah Sinergi Terpadu**: Rancang program atau kebijakan terpadu yang memadukan penguatan {x} dan {y} secara bersamaan agar dampaknya saling menopang.\n"
+                f"- **Prioritas Deteksi Dini**: Ketika menemukan performa rendah pada {x}, lakukan asesmen cepat pada {y} sebagai tindakan preventif.\n"
+                f"- **Pengembangan Pemodelan**: Jika ingin memproyeksikan target capaian secara kuantitatif, model dapat ditingkatkan ke regresi linear."
             )
             return f"{p1}\n\n{p2}\n\n{p3}\n\n{p4}"
 
@@ -1538,10 +1974,10 @@ def build_structured_academic_narrative(result: dict, lang: str = "id") -> str:
                 f"Estimasi ini bersifat kecenderungan rata-rata empiris, bukan kepastian mutlak."
             )
             p4 = (
-                f"### 4. Catatan Kritis & Rekomendasi Peneliti\n\n"
-                f"- **Uji Asumsi Residual**: Lakukan diagnostik normalitas residual dan homoskedastisitas untuk memastikan ketiadaan bias sistematis.\n"
-                f"- **Batas Ekstrapolasi**: Hindari memprediksi nilai di luar rentang observasi sampel data yang sebenarnya.\n"
-                f"- **Daya Ramal vs Kausalitas**: Ingat bahwa kemampuan prediksi matematis tidak serta merta membuktikan hubungan kausal mekanistik."
+                f"### 4. Rekomendasi Aksi Nyata & Langkah Praktis\n\n"
+                f"- **Perencanaan Target Kinerja**: Gunakan rasio kenaikan ({slope}) sebagai tolok ukur realistis dalam menetapkan target peningkatan {y}.\n"
+                f"- **Manajemen Batas Bawah**: Perhatikan nilai dasar {intercept} sebagai batas acuan performa sebelum intervensi diterapkan.\n"
+                f"- **Evaluasi Faktor Pelengkap**: Sekitar {round(100 - r2_pct, 2)}% variasi dipengaruhi faktor lain di luar model yang tetap perlu diperhatikan dalam eksekusi."
             )
             return f"{p1}\n\n{p2}\n\n{p3}\n\n{p4}"
 
@@ -1569,13 +2005,13 @@ def build_structured_academic_narrative(result: dict, lang: str = "id") -> str:
             p3 = (
                 f"### 3. Makna Praktis vs Signifikansi Statistik\n\n"
                 f"Rata-rata kelompok {k1} tercatat sebesar {m1}, sedangkan kelompok {k2} mencatatkan rata-rata {m2}. "
-                f"Meskipun signifikansi statistik mengonfirmasi keberadaan perbedaan riil dalam sampel, dampak praktis (practical significance) tetap perlu ditimbang dalam konteks implementasi nyata."
+                f"Meskipun signifikansi statistik mengonfirmasi keberadaan perbedaan riil dalam sampel, dampak praktis tetap perlu ditimbang dalam konteks implementasi nyata."
             )
             p4 = (
-                f"### 4. Rekomendasi Akademis & Batasan Metodologi\n\n"
-                f"- **Evaluasi Distribusi Data**: Periksa normalitas data pada masing-masing sub-grup sampel.\n"
-                f"- **Ukuran Efek (Effect Size)**: Pertimbangkan menghitung Cohen's d untuk mengetahui magnitud disparitas tanpa bias ukuran sampel.\n"
-                f"- **Faktor Latar Belakang**: Identifikasi variabel demografis atau perancu yang berpotensi membedakan kedua kelompok."
+                f"### 4. Rekomendasi Aksi Nyata & Langkah Praktis\n\n"
+                f"- **Benchmarking Kelompok Unggul**: Analisis strategi atau faktor kunci pada kelompok yang mencatatkan rata-rata lebih tinggi untuk diterapkan ke kelompok lain.\n"
+                f"- **Alokasi Sumber Daya Berkeadilan**: Salurkan pendampingan terarah pada kelompok dengan capaian lebih rendah guna memperkecil ketimpangan.\n"
+                f"- **Tinjauan Lapangan**: Lakukan evaluasi kualitatif terhadap kondisi riil di lapangan untuk memahami faktor penentu di balik perbedaan ini."
             )
             return f"{p1}\n\n{p2}\n\n{p3}\n\n{p4}"
 
@@ -2141,7 +2577,26 @@ def list_analyses(
 ):
     page = max(1, page)
     limit = min(max(1, limit), 100)
-    query = select(Analysis).where(Analysis.id_pengguna == user.id)
+
+    # Bersihkan draf kosong milik pengguna agar tidak menumpuk dan memenuhi riwayat
+    orphan_drafts = db.scalars(
+        select(Analysis).where(
+            Analysis.id_pengguna == user.id,
+            Analysis.status == "draf",
+            Analysis.hasil_json.is_(None),
+        )
+    ).all()
+    if orphan_drafts:
+        for d in orphan_drafts:
+            db.delete(d)
+        db.commit()
+
+    # Hanya tampilkan analisis yang sudah selesai dan memiliki hasil pada riwayat
+    query = select(Analysis).where(
+        Analysis.id_pengguna == user.id,
+        Analysis.status == "selesai",
+        Analysis.hasil_json.isnot(None),
+    )
 
     if search:
         query = query.where(
@@ -2173,6 +2628,35 @@ def get_analysis(
 ):
     item = get_owned_analysis(analysis_id, user, db)
     return detail_analisis_frontend(item, db)
+
+
+def _parse_dataset_payload(
+    raw_siap: Any,
+    raw_fallback: Any,
+    sumber_input: str,
+) -> list | dict:
+    has_siap = raw_siap is not None
+    data = raw_siap if has_siap else raw_fallback
+
+    if isinstance(data, dict):
+        if isinstance(data.get("data"), list):
+            return data["data"]
+        if isinstance(data.get("rows"), list):
+            return data["rows"]
+        if sumber_input == "siap_pakai" or has_siap:
+            if not data:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Data statistik siap pakai tidak boleh kosong.",
+                )
+            return data
+
+    if not isinstance(data, list):
+        raise HTTPException(
+            status_code=400,
+            detail="Kirim data_siap_pakai atau data_mentah berbentuk daftar baris.",
+        )
+    return data
 
 
 @app.post("/api/v1/analyses/{analysis_id}/dataset")
@@ -2239,47 +2723,30 @@ async def upload_dataset(
                 data_mentah = form.get("data_mentah")
 
                 if data_siap:
-                    data = json.loads(str(data_siap))
+                    raw_siap = json.loads(str(data_siap))
+                    raw_mentah = None
                 elif data_mentah:
-                    raw = json.loads(str(data_mentah))
-                    data = raw if isinstance(raw, list) else raw.get("data", [])
+                    raw_siap = None
+                    raw_mentah = json.loads(str(data_mentah))
                 else:
                     raise HTTPException(
                         status_code=400,
                         detail="File atau data dataset belum dikirim.",
                     )
 
-                if isinstance(data, dict):
-                    data = data.get("data", data.get("rows", []))
-                if not isinstance(data, list):
-                    raise HTTPException(
-                        status_code=400,
-                        detail="Data dataset harus berbentuk daftar baris.",
-                    )
+                data = _parse_dataset_payload(raw_siap, raw_mentah, sumber_input)
         else:
             body = await request.json()
             format_data = str(body.get("format_data") or "json")
             sumber_input = str(body.get("sumber_input") or "manual")
             nama_dataset = body.get("nama_dataset")
-            data = (
-                body.get("data_siap_pakai")
-                if body.get("data_siap_pakai") is not None
-                else body.get("data_mentah")
+            raw_siap = body.get("data_siap_pakai")
+            raw_fallback = (
+                body.get("data_mentah")
+                if body.get("data_mentah") is not None
+                else body.get("data")
             )
-            if data is None:
-                data = body.get("data")
-
-            if isinstance(data, dict):
-                if isinstance(data.get("data"), list):
-                    data = data["data"]
-                elif isinstance(data.get("rows"), list):
-                    data = data["rows"]
-
-            if not isinstance(data, list):
-                raise HTTPException(
-                    status_code=400,
-                    detail="Kirim data_siap_pakai atau data_mentah berbentuk daftar baris.",
-                )
+            data = _parse_dataset_payload(raw_siap, raw_fallback, sumber_input)
     except HTTPException:
         raise
     except Exception as exc:
@@ -2292,6 +2759,18 @@ async def upload_dataset(
         raise HTTPException(
             status_code=400, detail="Dataset tidak memiliki baris data."
         )
+
+    if isinstance(data, dict):
+        sumber_input = "siap_pakai"
+        detected_kind = detect_ready_stats_kind(
+            data,
+            str(nama_dataset) if nama_dataset else None,
+            item.jenis_analisis,
+        )
+        item.jenis_analisis = detected_kind
+        item.config_json = None
+        if not nama_dataset:
+            nama_dataset = f"Statistik Siap Pakai ({detected_kind})"
 
     item.data_json = data
     item.format_data = format_data
@@ -2414,6 +2893,10 @@ def run_analysis(
         raise HTTPException(
             status_code=400, detail="Unggah dataset terlebih dahulu."
         )
+    if not item.jenis_analisis and is_ready_stats_record(item):
+        item.jenis_analisis = detect_ready_stats_kind(
+            item.data_json, item.nama_dataset
+        )
     if not item.jenis_analisis:
         raise HTTPException(
             status_code=400, detail="Pilih jenis analisis terlebih dahulu."
@@ -2424,19 +2907,32 @@ def run_analysis(
 
     try:
         result = calculate_analysis(item)
-        # Hasilkan contoh kasus & analogi sekali saat run agar langsung tersimpan di hasil_json
+        # Hasilkan rekomendasi aksi nyata berbasis variabel dataset
         try:
             ex = make_contoh_kasus(result, "id")
             if not ex:
                 ex = make_contoh_kasus_template(result, "id")
             result["contoh_kasus"] = ex
         except Exception as ex_err:
-            print(f"Generate contoh kasus saat run gagal: {ex_err}")
+            print(f"Generate rekomendasi praktis saat run gagal: {ex_err}")
             result["contoh_kasus"] = make_contoh_kasus_template(result, "id")
+
+        # Generate narasi baru yang sinkron dengan hasil analisis saat ini
+        try:
+            item.narasi_id = make_narrative(result, "id")
+        except Exception as n_err:
+            print(f"Generate narasi ID saat run gagal: {n_err}")
+            item.narasi_id = build_structured_academic_narrative(result, "id")
+
+        try:
+            item.narasi_en = make_narrative(result, "en")
+        except Exception:
+            item.narasi_en = None
 
         item.hasil_json = copy.deepcopy(result)
         flag_modified(item, "hasil_json")
         item.status = "selesai"
+        item.tanggal = datetime.now(timezone.utc)
         db.commit()
         db.refresh(item)
         detail = detail_analisis_frontend(item, db)
@@ -2491,22 +2987,16 @@ def generate_narrative(
         )
 
 
-    existing_narrative = (
-        item.narasi_id if lang == "id" else item.narasi_en
-    )
+    # Selalu buat ulang narasi saat endpoint ini dipanggil oleh pengguna (tombol Buat Ulang)
+    narrative = make_narrative(item.hasil_json, lang)
 
-    if existing_narrative and not _narasi_terlihat_template(existing_narrative):
-        narrative = existing_narrative
+    if lang == "id":
+        item.narasi_id = narrative
     else:
-        narrative = make_narrative(item.hasil_json, lang)
+        item.narasi_en = narrative
 
-        if lang == "id":
-            item.narasi_id = narrative
-        else:
-            item.narasi_en = narrative
-
-        db.commit()
-        db.refresh(item)
+    db.commit()
+    db.refresh(item)
     detail = detail_analisis_frontend(item, db)
     detail["lang"] = lang
     detail["narrative"] = narrative
@@ -2521,6 +3011,7 @@ def save_analysis(
 ):
     item = get_owned_analysis(analysis_id, user, db)
     item.disimpan = True
+    item.tanggal = datetime.now(timezone.utc)
     db.commit()
     db.refresh(item)
     return {
@@ -2556,6 +3047,297 @@ def delete_analysis(
     db.delete(item)
     db.commit()
     return {"message": "Analisis berhasil dihapus."}
+
+
+class PivotNarrativeRequest(BaseModel):
+    mode: str = "table_and_charts"
+    lang: str = "id"
+    source_text: str | None = None
+    source_lang: str | None = None
+    dataset_name: str = "Dataset"
+    total_rows: int = 0
+    filtered_rows: int = 0
+    filters: list[dict[str, Any]] = Field(default_factory=list)
+    rows_fields: list[str] = Field(default_factory=list)
+    columns_fields: list[str] = Field(default_factory=list)
+    values_fields: list[dict[str, Any]] = Field(default_factory=list)
+    column_headers: list[str] = Field(default_factory=list)
+    grand_totals: dict[str, Any] = Field(default_factory=dict)
+    row_highlights: list[dict[str, Any]] = Field(default_factory=list)
+    charts: list[dict[str, Any]] = Field(default_factory=list)
+    chart_data: dict[str, Any] | None = None
+
+
+def _fmt_pivot_num(val: Any) -> str:
+    if val is None or isinstance(val, bool):
+        return "-"
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return str(val)
+    if not math.isfinite(num):
+        return "-"
+    if abs(num - round(num)) < 1e-6:
+        return f"{int(round(num)):,}"
+    return f"{num:,.2f}"
+
+
+def build_fallback_pivot_narrative(req: PivotNarrativeRequest) -> str:
+    is_id = req.lang == "id"
+    totals_text = ", ".join(
+        f"{k}: {_fmt_pivot_num(v)}" for k, v in req.grand_totals.items() if v is not None
+    ) or ("Tidak ada total" if is_id else "No totals")
+
+    filter_desc = (
+        ", ".join(
+            f"{f.get('field')} = {', '.join(f.get('selected_values') or []) or '(All)'}"
+            for f in req.filters
+        )
+        or ("Semua baris aktif" if is_id else "All rows included")
+    )
+
+    if req.mode == "single_chart" and req.charts:
+        target = req.charts[0]
+        ctype = target.get("subtype_label") or target.get("subtype") or "Chart"
+        ctitle = target.get("title") or "PivotChart"
+        cats = (req.chart_data or {}).get("categories") or []
+        series = (req.chart_data or {}).get("series") or []
+        top_points: list[str] = []
+        if cats and series and isinstance(series[0], dict):
+            s0 = series[0]
+            vals = s0.get("values") or []
+            pairs = [
+                (str(cats[i]), float(vals[i]))
+                for i in range(min(len(cats), len(vals)))
+                if isinstance(vals[i], (int, float))
+            ]
+            if pairs:
+                pairs_sorted = sorted(pairs, key=lambda x: x[1], reverse=True)
+                hi_name, hi_val = pairs_sorted[0]
+                lo_name, lo_val = pairs_sorted[-1]
+                top_points.append(
+                    f"- **{'Kategori Tertinggi' if is_id else 'Highest Category'}**: {hi_name} ({_fmt_pivot_num(hi_val)})"
+                )
+                if len(pairs_sorted) > 1:
+                    top_points.append(
+                        f"- **{'Kategori Terendah' if is_id else 'Lowest Category'}**: {lo_name} ({_fmt_pivot_num(lo_val)})"
+                    )
+        body_bullets = "\n".join(top_points) or (
+            f"- **{'Seri Aktif' if is_id else 'Active Series'}**: {len(series)}"
+        )
+        if is_id:
+            return (
+                f"### 1. Ringkasan Grafik {ctype}\n"
+                f"Grafik **{ctitle}** ({ctype}) memvisualisasikan ringkasan dari dataset **{req.dataset_name}** "
+                f"pada {req.filtered_rows} dari {req.total_rows} baris aktif (filter: {filter_desc}).\n\n"
+                f"### 2. Sorotan Nilai pada Grafik\n"
+                f"{body_bullets}\n"
+                f"- **Grand Total PivotTable**: {totals_text}\n\n"
+                f"### 3. Catatan Tindak Lanjut\n"
+                f"- **Evaluasi Konsentrasi**: Gunakan perbandingan tinggi batang/porsi pada grafik {ctype} untuk mengidentifikasi segmen dominan dan mengecek faktor pembeda di segmen terendah."
+            )
+        return (
+            f"### 1. {ctype} Chart Summary\n"
+            f"The **{ctitle}** ({ctype}) chart visualizes aggregated metrics from **{req.dataset_name}** "
+            f"covering {req.filtered_rows} of {req.total_rows} rows (filter: {filter_desc}).\n\n"
+            f"### 2. Visual Highlights\n"
+            f"{body_bullets}\n"
+            f"- **PivotTable Grand Total**: {totals_text}\n\n"
+            f"### 3. Actionable Note\n"
+            f"- **Focus Review**: Leverage this {ctype} view to inspect why top-performing categories lead and whether lower segments need targeted action."
+        )
+
+    rows_str = ", ".join(req.rows_fields) or ("(Tanpa Rows)" if is_id else "(No Rows)")
+    cols_str = ", ".join(req.columns_fields) or ("(Tanpa Columns)" if is_id else "(No Columns)")
+    charts_note = (
+        ", ".join(
+            f"#{c.get('index', i + 1)} {c.get('subtype_label') or c.get('subtype')}"
+            for i, c in enumerate(req.charts)
+        )
+        or ("Belum ada PivotChart terpasang" if is_id else "No PivotCharts inserted yet")
+    )
+
+    highlight_lines: list[str] = []
+    for item in req.row_highlights[:5]:
+        label = item.get("label")
+        primary = item.get("primary_value")
+        if label is not None and primary is not None:
+            highlight_lines.append(f"- **{label}**: {_fmt_pivot_num(primary)}")
+
+    if is_id:
+        return (
+            f"### 1. Ringkasan Eksekutif PivotTable\n"
+            f"PivotTable dari dataset **{req.dataset_name}** mengolah **{req.filtered_rows}** dari total **{req.total_rows}** baris "
+            f"(filter: {filter_desc}). Susunan dimensi memakai baris **{rows_str}** dan kolom **{cols_str}** dengan Grand Total **{totals_text}**.\n\n"
+            f"### 2. Sorotan Baris Utama & Visualisasi\n"
+            f"Konteks PivotChart aktif saat ini: **{charts_note}**.\n"
+            + ("\n".join(highlight_lines) if highlight_lines else f"- **Total Ringkasan**: {totals_text}")
+            + "\n\n### 3. Rekomendasi Praktis\n"
+            f"- **Fokus Segmen Dominan**: Periksa segmen dengan kontribusi tertinggi di atas dan bandingkan gap terhadap segmen terendah untuk prioritas evaluasi."
+        )
+
+    return (
+        f"### 1. PivotTable Executive Summary\n"
+        f"The PivotTable for **{req.dataset_name}** aggregates **{req.filtered_rows}** of **{req.total_rows}** rows "
+        f"(filter: {filter_desc}) grouped by rows **{rows_str}** and columns **{cols_str}**, yielding Grand Totals **{totals_text}**.\n\n"
+        f"### 2. Key Rows & Active Charts\n"
+        f"Active PivotCharts: **{charts_note}**.\n"
+        + ("\n".join(highlight_lines) if highlight_lines else f"- **Summary Total**: {totals_text}")
+        + "\n\n### 3. Practical Recommendations\n"
+        f"- **Prioritize Top Segments**: Inspect the leading categories shown above alongside the gap against trailing segments to guide operational focus."
+    )
+
+
+def make_pivot_narrative(req: PivotNarrativeRequest) -> tuple[str, str]:
+    is_id = req.lang == "id"
+    language = "Bahasa Indonesia" if is_id else "English"
+
+    # Mode terjemahan 1-berbanding-1 agar konten & struktur ID <-> EN konsisten persis sama
+    if req.source_text and req.source_text.strip():
+        src_lang_label = (
+            "English"
+            if (req.source_lang or "").lower() == "en"
+            else "Bahasa Indonesia"
+        )
+        trans_prompt = (
+            f"Terjemahkan teks laporan narasi statistik di bawah ini dari {src_lang_label} ke {language} "
+            "secara SETIA 1-berbanding-1.\n\n"
+            "ATURAN KETAT TERJEMAHAN:\n"
+            "1. Pertahankan JUMLAH dan URUTAN heading '### 1.', '### 2.', '### 3.' persis seperti sumber.\n"
+            "2. Pertahankan struktur paragraf pengantar vs bullet point PERSIS sama (jangan menambah paragraf baru jika di sumber tidak ada, dan jangan menghapus paragraf yang ada).\n"
+            "3. Pertahankan JUMLAH dan URUTAN bullet point '- **Label Singkat**: Isi penjelasan' secara tepat, terjemahkan label dan isinya dengan alami ke bahasa tujuan.\n"
+            "4. Pertahankan SELURUH angka dan nama kategori/produk/bulan persis akurat.\n"
+            "5. Jangan membuat tabel Markdown ('|---|'), garis pemisah ('---'), tanda backtick, atau kata 'null'.\n\n"
+            f"TEKS SUMBER ({src_lang_label}):\n{req.source_text.strip()}\n\n"
+            f"Tulis hasil terjemahan lengkap dalam {language} sekarang:"
+        )
+        try:
+            translated_raw = generate_with_ai(trans_prompt)
+            translated_clean = clean_narrative(translated_raw).replace("`", "")
+            if translated_clean:
+                return translated_clean, "ai"
+        except Exception as exc:
+            print(f"Terjemahan narasi Pivot AI gagal, beralih ke generate ulang: {exc}")
+
+    payload_compact = {
+        "dataset_name": req.dataset_name,
+        "total_rows": req.total_rows,
+        "filtered_rows": req.filtered_rows,
+        "filters": req.filters,
+        "rows_fields": req.rows_fields,
+        "columns_fields": req.columns_fields,
+        "values_fields": req.values_fields,
+        "column_headers": req.column_headers[:20],
+        "grand_totals": req.grand_totals,
+        "row_highlights": req.row_highlights[:35],
+        "charts": req.charts,
+        "chart_data": req.chart_data,
+    }
+    json_str = json.dumps(payload_compact, ensure_ascii=False, indent=2)
+
+    if req.mode == "single_chart":
+        if is_id:
+            guide = """
+Fokuslah KHUSUS menganalisis SATU PivotChart aktif dan rangkaian angka grafiknya (sambil tetap mengacu pada filter dan Grand Total PivotTable agar konsisten).
+Gunakan struktur Markdown PERSIS berikut:
+### 1. Tujuan & Lanskap Grafik Ini
+Jelaskan jenis grafik (misal Pie, Clustered Column, Line, Combo, Scatter, Histogram, Treemap), judul grafik, sumbu/kategori dan metrik yang sedang divisualisasikan dalam 1 paragraf mengalir.
+
+### 2. Pola Dominan, Peringkat & Proporsi
+Tulis 1 kalimat pengantar lalu uraikan 3-4 temuan konkret dari data grafik dalam format bullet point berlabel persis `- **Label Singkat**: Penjelasan angka tertinggi, terendah, selisih, persentase porsi, atau tren yang tampak`.
+
+### 3. Interpretasi Bisnis & Rekomendasi
+Berikan 2-3 poin rekomendasi praktis dengan format `- **Judul Poin**: Penjelasan singkat` yang merujuk langsung ke angka pada grafik ini.
+"""
+        else:
+            guide = """
+Focus EXCLUSIVELY on interpreting the single target PivotChart and its visual series data (consistent with the PivotTable filters and Grand Totals).
+Use this EXACT Markdown heading structure:
+### 1. Chart Purpose & Visual Scope
+Explain the chart subtype, chart title, categories/axes, and measured series shown in one concise flowing paragraph.
+
+### 2. Dominant Patterns, Rankings & Proportions
+Write 1 brief intro sentence followed by 3-4 labeled bullets formatted as `- **Short Label**: Concrete insight covering highest vs lowest category, share percentage, or visible trends`.
+
+### 3. Practical Interpretation & Recommendations
+Provide 2-3 concrete bullet recommendations formatted as `- **Point Title**: Short explanation` grounded strictly in this chart's numbers.
+"""
+    else:
+        if is_id:
+            guide = """
+Analisislah hasil PivotTable secara utuh SEKALIGUS menghubungkannya dengan daftar grafik aktif (jika ada grafik yang terpasang). Jika daftar grafik terpasang kosong, bahas hasil PivotTable apa adanya tanpa mengarang keberadaan grafik dan tanpa menyebut istilah teknis kode.
+Gunakan struktur Markdown PERSIS berikut:
+### 1. Ringkasan Eksekutif PivotTable
+Jelaskan cakupan dataset (jumlah baris aktif vs total, filter yang diterapkan bila ada), dimensi pengelompokan (baris/kolom/nilai), dan angka Grand Total eksak dalam 1 paragraf padat.
+
+### 2. Dinamika Baris, Kolom & Pola Grafik Aktif
+Tulis 1-2 kalimat sintesis utama (misal peringkat keseluruhan dan apakah grafik sudah/belum dipasang), lalu rincikan temuan per kategori/periode dan visualisasinya dalam 2-4 bullet point berlabel persis `- **Judul Singkat**: Penjelasan angka & perbandingan`.
+
+### 3. Insight Kritis & Rekomendasi Tindak Lanjut
+Berikan 3-4 poin rekomendasi strategis atau evaluasi dengan format `- **Judul Singkat**: Penjelasan konkret berbasis angka PivotTable`.
+"""
+        else:
+            guide = """
+Analyze the full PivotTable results AND connect them seamlessly to any mounted active charts (if none are mounted, analyze the PivotTable directly without inventing charts or mentioning technical code fields).
+Use this EXACT Markdown heading structure:
+### 1. PivotTable Executive Summary
+Explain dataset scope (active filtered rows vs total rows, active filters if any), grouping dimensions (rows/columns/values), and exact Grand Totals in 1 concise paragraph.
+
+### 2. Row/Column Breakdown & Active Chart Insights
+Write 1-2 overarching synthesis sentences, then break down key group/period findings and chart patterns as 2-4 bullets formatted as `- **Short Label**: Data-backed comparison`.
+
+### 3. Key Takeaways & Actionable Recommendations
+Provide 3-4 concrete recommendations formatted as `- **Short Label**: Specific data-backed action`.
+"""
+
+    prompt = (
+        f"Kamu adalah analis data senior untuk Statistics Story AI. Susun narasi dalam {language}.\n\n"
+        f"{guide}\n"
+                "ATURAN KETAT ANTI-HALUSINASI & FORMAT:\n"
+        "1. DILARANG KERAS mengarang, menebak, atau membulatkan angka secara keliru di luar data JSON berikut.\n"
+        "2. DILARANG KERAS membuat tabel Markdown ('|---|') atau garis pemisah ('---'). Gunakan prosa mengalir dan bullet list berlabel '- **Label Singkat**: Isi'.\n"
+        "3. Sebutkan angka dan nama kategori/kolom persis sesuai data.\n"
+        "4. DILARANG menyebut nama properti JSON/teknis seperti 'charts', 'row_highlights', 'grand_totals', 'chart_data', atau tanda backtick di dalam narasi. Gunakan bahasa alami seperti 'PivotTable', 'grafik aktif', atau 'total keseluruhan'.\n"
+        "5. DILARANG menulis kata mentah 'null' atau 'undefined' di dalam narasi — untuk sel kosong tanpa nilai, tulis 'tidak ada catatan / kosong' (ID) atau 'no recorded data / empty' (EN).\n\n"
+        f"DATA PIVOTTABLE & PIVOTCHART (JSON):\n{json_str}\n\n"
+        "Tulis narasi sekarang:"
+    )
+
+    try:
+        raw_text = generate_with_ai(prompt)
+        cleaned = clean_narrative(raw_text).replace("`", "")
+        if cleaned:
+            return cleaned, "ai"
+    except Exception as exc:
+        print(f"Generate narasi Pivot AI gagal, beralih ke ringkasan deterministik: {exc}")
+
+    return build_fallback_pivot_narrative(req), "fallback"
+
+
+@app.post("/api/v1/pivot/narrative")
+def generate_pivot_narrative_endpoint(
+    payload: PivotNarrativeRequest,
+    user: User = Depends(get_current_user),
+):
+    lang = (payload.lang or "id").lower()
+    if lang not in ("id", "en"):
+        raise HTTPException(status_code=400, detail="Bahasa harus id atau en.")
+    mode = (payload.mode or "table_and_charts").lower()
+    if mode not in ("table_and_charts", "single_chart"):
+        raise HTTPException(
+            status_code=400, detail="Mode harus table_and_charts atau single_chart."
+        )
+
+    payload.lang = lang
+    payload.mode = mode
+    narrative_text, provider_used = make_pivot_narrative(payload)
+    return {
+        "narrative": narrative_text,
+        "lang": lang,
+        "mode": mode,
+        "provider": provider_used,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+    }
 
 
 if __name__ == "__main__":

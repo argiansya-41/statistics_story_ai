@@ -62,8 +62,19 @@ export const DataStep: React.FC<DataStepProps> = ({
     fields: string[];
   } | null>(null);
 
+  const VALID_TYPES: AnalysisType[] = ["deskriptif", "uji_t", "korelasi", "regresi"];
+  const initialReadyType = (() => {
+    if (initialDataset?.sumber_input === "siap_pakai") {
+      const candidate =
+        (initialDataset.data_siap_pakai?.jenis as AnalysisType | undefined) ||
+        (initialDataset.kolom?.[0] as AnalysisType | undefined);
+      if (candidate && VALID_TYPES.includes(candidate)) return candidate;
+    }
+    return "deskriptif";
+  })();
+
   // State Statistik Siap Pakai
-  const [readyType, setReadyType] = useState<AnalysisType>("deskriptif");
+  const [readyType, setReadyType] = useState<AnalysisType>(initialReadyType);
   const [readyValues, setReadyValues] = useState<Record<string, any>>({
     // deskriptif
     kolom: "nilai_ujian",
@@ -324,6 +335,8 @@ Kelas_B,69`;
       const max = Number(readyValues.max);
 
       if (isNaN(n) || n < 2 || !Number.isInteger(n)) errFields.push("n (minimal 2)");
+      if (isNaN(mean)) errFields.push("Rata-rata (Mean)");
+      if (isNaN(med)) errFields.push("Median");
       if (isNaN(sd) || sd < 0) errFields.push("Standar deviasi (>= 0)");
       if (isNaN(min) || isNaN(max) || min > max) errFields.push("Rentang Min-Max");
 
@@ -362,6 +375,7 @@ Kelas_B,69`;
       if (isNaN(t)) errFields.push("Nilai t");
       if (isNaN(df) || df <= 0) errFields.push("Derajat kebebasan df (> 0)");
       if (isNaN(p) || p < 0 || p > 1) errFields.push("p-value (rentang 0 sampai 1)");
+      if (isNaN(m1) || isNaN(m2)) errFields.push("Mean masing-masing kelompok");
       if (isNaN(n1) || n1 < 2 || isNaN(n2) || n2 < 2) errFields.push("n per kelompok (min 2)");
 
       if (errFields.length > 0) {
@@ -373,6 +387,7 @@ Kelas_B,69`;
       }
 
       payload = {
+        jenis: "uji_t",
         t,
         df,
         p_value: p,
@@ -410,6 +425,7 @@ Kelas_B,69`;
       }
 
       payload = {
+        jenis: "korelasi",
         r,
         p_value: p,
         n,
@@ -440,6 +456,7 @@ Kelas_B,69`;
       }
 
       payload = {
+        jenis: "regresi",
         koefisien: b,
         intercept: a,
         r_squared: r2,
@@ -458,7 +475,15 @@ Kelas_B,69`;
       total_baris: 1,
       total_kolom: 1,
       kolom: [readyType],
-      preview_baris: [{ info: "Output Statistik Siap Pakai Terverifikasi" }],
+      kolom_info: [
+        {
+          name: readyType,
+          type: "numeric",
+          sampleValues: [],
+          distinctCount: 1,
+        },
+      ],
+      preview_baris: [{ [readyType]: "Output Statistik Siap Pakai Terverifikasi" }],
       data_siap_pakai: payload,
     };
 

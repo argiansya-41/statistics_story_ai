@@ -20,36 +20,43 @@ class ColumnInfo {
 
 class DatasetSummary {
   final String namaDataset;
-  final String formatData; // 'csv', 'excel', 'manual'
+  final String formatData; // 'csv', 'excel', 'manual', 'json', 'image'
+  final String sumberInput; // 'mentah', 'siap_pakai'
   final int totalBaris;
   final int totalKolom;
   final List<String> kolom;
   final List<ColumnInfo> kolomInfo;
   final List<Map<String, dynamic>> previewBaris;
+  final Map<String, dynamic>? dataSiapPakai;
 
   DatasetSummary({
     required this.namaDataset,
     required this.formatData,
+    this.sumberInput = 'mentah',
     required this.totalBaris,
     required this.totalKolom,
     required this.kolom,
     this.kolomInfo = const [],
     this.previewBaris = const [],
+    this.dataSiapPakai,
   });
 
   factory DatasetSummary.fromJson(Map<String, dynamic> json) {
     final rawCols = json['kolom'] as List<dynamic>? ?? [];
     final rawPreview = json['preview_baris'] as List<dynamic>? ?? [];
     final rawInfo = json['kolom_info'] as List<dynamic>? ?? [];
+    final rawReady = json['data_siap_pakai'];
 
     return DatasetSummary(
       namaDataset: json['nama_dataset']?.toString() ?? 'Dataset',
       formatData: json['format_data']?.toString() ?? 'csv',
+      sumberInput: json['sumber_input']?.toString() ?? 'mentah',
       totalBaris: json['total_baris'] ?? 0,
       totalKolom: json['total_kolom'] ?? rawCols.length,
       kolom: rawCols.map((e) => e.toString()).toList(),
       kolomInfo: rawInfo.map((e) => ColumnInfo.fromJson(e as Map<String, dynamic>)).toList(),
       previewBaris: rawPreview.map((e) => Map<String, dynamic>.from(e as Map)).toList(),
+      dataSiapPakai: rawReady is Map ? Map<String, dynamic>.from(rawReady) : null,
     );
   }
 }

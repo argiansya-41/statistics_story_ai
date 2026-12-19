@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { Mascot } from "@/components/ui/Mascot";
 import { StatCards } from "@/components/analysis/StatCards";
 import { ChartVisualization } from "@/components/analysis/ChartVisualization";
+import { NarrativePanel } from "@/components/analysis/NarrativePanel";
 import { CaseStudyPanel } from "@/components/analysis/CaseStudyPanel";
 import { ProcessingPipeline } from "@/components/analysis/ProcessingPipeline";
 import type { AnalysisRecord } from "@/lib/types/analysis";
@@ -14,13 +15,10 @@ import {
   CheckCircle2,
   Copy,
   PlusCircle,
-  RefreshCw,
-  Globe,
-  ShieldAlert,
   BarChart2,
   PieChart,
   BookOpen,
-  HelpCircle,
+  Lightbulb,
   Check,
 } from "lucide-react";
 
@@ -45,41 +43,11 @@ export const ResultStep: React.FC<ResultStepProps> = ({
   isRunning,
   isRequestingNarrative,
 }) => {
-  const [activeTab, setActiveTab] = useState<"angka" | "grafik" | "narasi" | "kasus">("angka");
+  const [activeTab, setActiveTab] = useState<"angka" | "grafik" | "kesimpulan" | "rekomendasi">("angka");
   const [selectedLang, setSelectedLang] = useState<"id" | "en">("id");
   const [copyToast, setCopyToast] = useState(false);
 
-  // Efek mengetik hanya saat narasi pertama kali muncul
-  const [typedNarrative, setTypedNarrative] = useState("");
-  const hasTypedRef = useRef(false);
-
   const currentNarrative = analysis.narasi ? analysis.narasi[selectedLang] : null;
-
-  useEffect(() => {
-    if (!currentNarrative) {
-      setTypedNarrative("");
-      return;
-    }
-
-    // Jika belum pernah diketik untuk sesi ini, jalankan efek ketik cepat
-    if (!hasTypedRef.current) {
-      hasTypedRef.current = true;
-      let i = 0;
-      const text = currentNarrative;
-      const timer = setInterval(() => {
-        i += 6; // ketik per bongkahan 6 huruf agar responsif
-        if (i >= text.length) {
-          setTypedNarrative(text);
-          clearInterval(timer);
-        } else {
-          setTypedNarrative(text.slice(0, i));
-        }
-      }, 16);
-      return () => clearInterval(timer);
-    } else {
-      setTypedNarrative(currentNarrative);
-    }
-  }, [currentNarrative]);
 
   const handleCopyNarrative = async () => {
     if (!currentNarrative) return;
@@ -94,10 +62,6 @@ export const ResultStep: React.FC<ResultStepProps> = ({
 
   const isDraf = analysis.status === "draf";
   const hasResults = Boolean(analysis.hasil);
-  const hasCaseStudy = Boolean(
-    analysis.contoh_kasus &&
-      (Array.isArray(analysis.contoh_kasus) ? analysis.contoh_kasus.length > 0 : String(analysis.contoh_kasus).trim() !== "")
-  );
 
   return (
     <div className="space-y-6">
@@ -141,7 +105,7 @@ export const ResultStep: React.FC<ResultStepProps> = ({
           {/* Ringkasan Konfigurasi Sebelum Dijalankan */}
           <div className="border border-black bg-[#FBFBFB] p-4 max-w-md mx-auto text-left font-mono-tech text-xs space-y-1.5">
             <div>
-              Jenis Analisis: <strong className="uppercase text-[#003BFF]">{analysis.jenis_analisis.replace("_", " ")}</strong>
+              Jenis Analisis: <strong className="uppercase text-black">{analysis.jenis_analisis.replace("_", " ")}</strong>
             </div>
             <div>
               Dataset: <strong>{analysis.nama_sesi}</strong> ({analysis.dataset_input?.total_baris || 0} baris)
@@ -181,7 +145,7 @@ export const ResultStep: React.FC<ResultStepProps> = ({
          ========================================================================= */}
       {hasResults && (
         <div className="space-y-6">
-          {/* Rel Tab Hasil dengan Blok Geser */}
+          {/* Rel Tab Hasil dengan 4 Tab Utama: Angka, Grafik, Kesimpulan, Rekomendasi */}
           <div
             role="tablist"
             aria-label="Bagian Hasil Analisis"
@@ -190,8 +154,8 @@ export const ResultStep: React.FC<ResultStepProps> = ({
             {[
               { id: "angka", label: "01. ANGKA STATISTIK", icon: BarChart2 },
               { id: "grafik", label: "02. VISUALISASI GRAFIK", icon: PieChart },
-              { id: "narasi", label: "03. NARASI AKADEMIS", icon: BookOpen },
-              ...(hasCaseStudy ? [{ id: "kasus", label: "04. CONTOH KASUS", icon: HelpCircle }] : []),
+              { id: "kesimpulan", label: "03. RINGKASAN & KESIMPULAN", icon: BookOpen },
+              { id: "rekomendasi", label: "04. REKOMENDASI AKSI", icon: Lightbulb },
             ].map((tab) => {
               const Icon = tab.icon;
               const isSelected = activeTab === tab.id;
@@ -202,7 +166,7 @@ export const ResultStep: React.FC<ResultStepProps> = ({
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center justify-center gap-2 py-3.5 px-4 font-mono-tech text-xs font-bold tracking-wider transition-colors border-r border-black last:border-r-0 ${
+                  className={`flex items-center justify-center gap-2 py-3.5 px-4 font-mono-tech text-xs font-bold tracking-wider transition-colors border-r border-b md:border-b-0 border-black last:border-r-0 ${
                     isSelected ? "bg-black text-white" : "text-black hover:bg-[#EBEB00]"
                   }`}
                 >
@@ -262,8 +226,8 @@ export const ResultStep: React.FC<ResultStepProps> = ({
             </div>
           )}
 
-          {/* KONTEN TAB 3: NARASI DUA BAHASA (FR-11, FR-12) */}
-          {activeTab === "narasi" && (
+          {/* KONTEN TAB 3: RINGKASAN & KESIMPULAN */}
+          {activeTab === "kesimpulan" && (
             <div className="space-y-4">
               {/* Penjelasan Fungsi & Hubungan dengan Dataset */}
               <div className="border border-black bg-[#FFFBEB] p-4 flex items-start gap-3 shadow-[3px_3px_0px_#000000]">
@@ -272,153 +236,47 @@ export const ResultStep: React.FC<ResultStepProps> = ({
                 </div>
                 <div className="space-y-1">
                   <div className="font-mono-tech text-xs font-bold text-black uppercase">
-                    UNTUK APA NARASI AKADEMIS INI & BAGAIMANA HUBUNGANNYA DENGAN HASIL ANALISIS?
+                    UNTUK APA TAB RINGKASAN & KESIMPULAN INI?
                   </div>
                   <p className="font-sans text-xs text-black/80 leading-relaxed">
-                    Narasi akademis ini bertugas <strong>menerjemahkan angka-angka statistik kalkulasi menjadi tulisan ilmiah formal</strong> berstandar skripsi, tesis, atau publikasi jurnal.
-                    <strong> Hubungannya dengan dataset:</strong> AI membaca angka pasti pada Tab 01 dan merangkainya menjadi penjelasan ilmiah yang mengalir (mulai dari ringkasan eksekutif, sintesis sebaran, hingga wawasan kritis) dengan <em>guardrail numerik ketat</em> agar 100% konsisten dengan data asli Anda tanpa halusinasi angka. Anda bisa langsung menyalin atau mengutipnya ke laporan penelitian Anda.
+                    Tab ini menerjemahkan deretan angka kalkulasi menjadi <strong>penjelasan naratif yang mengalir dan mudah dipahami</strong>. AI membaca angka pasti pada Tab 01 dan merangkainya dengan <em>guardrail numerik ketat</em> agar 100% konsisten dengan data asli Anda tanpa halusinasi angka. Anda dapat langsung menggunakannya sebagai materi laporan, bahan evaluasi kerja, presentasi, maupun riset.
                   </p>
                 </div>
               </div>
 
-              <div className="border border-black bg-white shadow-[4px_4px_0px_#000000]">
-              {/* Header Tab Bahasa & Tombol Buat Ulang */}
-              <div className="bg-[#EFEFEF] border-b border-black p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <div className="flex border border-black bg-white divide-x divide-black font-mono-tech text-xs font-bold">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedLang("id")}
-                      className={`px-4 py-1.5 transition-colors ${
-                        selectedLang === "id" ? "bg-black text-white" : "hover:bg-[#EBEB00] text-black"
-                      }`}
-                    >
-                      ID (Bahasa Indonesia)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedLang("en")}
-                      className={`px-4 py-1.5 transition-colors ${
-                        selectedLang === "en" ? "bg-black text-white" : "hover:bg-[#EBEB00] text-black"
-                      }`}
-                    >
-                      EN (English)
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isRequestingNarrative || analysis.status === "diproses"}
-                    onClick={() => onRequestNarrative(selectedLang)}
-                    className="px-3.5 py-1.5 border border-black bg-[#EBEB00] text-black hover:bg-black hover:text-[#EBEB00] transition-colors font-mono-tech text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isRequestingNarrative ? "animate-spin" : ""}`} />
-                    <span>Buat Ulang</span>
-                  </button>
-
-                  {currentNarrative && (
-                    <button
-                      type="button"
-                      onClick={handleCopyNarrative}
-                      className="px-3 py-1.5 border border-black bg-white text-black hover:bg-[#F4F4F4] transition-colors font-mono-tech text-xs font-bold flex items-center gap-1.5"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Salin Narasi</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Teks Narasi Berbasis Teks Biasa (Bebas dangerouslySetInnerHTML) */}
-              <div className="p-6 md:p-8 space-y-4">
-                {/* State: Belum ada narasi untuk bahasa terpilih */}
-                {!currentNarrative && analysis.status !== "diproses" && (
-                  <div className="p-8 text-center border border-dashed border-black/30 bg-[#FBFBFB] space-y-3">
-                    <Mascot character="mu" pose="point" face="think" className="w-14 h-14 mx-auto" />
-                    <div className="font-mono-tech text-xs font-bold text-black">
-                      Narasi untuk bahasa {selectedLang.toUpperCase()} belum dibuat.
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onRequestNarrative(selectedLang)}
-                      className="px-5 py-2 bg-black text-white font-mono-tech text-xs font-bold hover:bg-[#003BFF] transition-colors"
-                    >
-                      Buat Narasi {selectedLang.toUpperCase()} Sekarang
-                    </button>
-                  </div>
-                )}
-
-                {/* State: Narasi Sedang Diproses */}
-                {analysis.status === "diproses" && (
-                  <div className="p-8 text-center space-y-3 border border-black/20 bg-[#FBFBFB]">
-                    <div className="w-8 h-8 border-2 border-black border-t-[#003BFF] animate-spin mx-auto" />
-                    <div className="font-mono-tech text-xs font-bold text-black">
-                      AI SEDANG MERANGKAI NARASI ({selectedLang.toUpperCase()})...
-                    </div>
-                    <p className="font-mono-tech text-[11px] text-black/60 max-w-sm mx-auto">
-                      Memeriksa guardrail numerik terhadap angka resmi kalkulasi.
-                    </p>
-                  </div>
-                )}
-
-                {/* State: Narasi Tersedia */}
-                {currentNarrative && analysis.status !== "diproses" && (
-                  <div className="space-y-4">
-                    {/* Label Mode Demo Wajib PRD */}
-                    {isDemoMode && (
-                      <div className="px-3 py-1.5 border border-black bg-[#EBEB00] font-mono-tech text-[10px] font-bold text-black tracking-wider w-fit">
-                        NARASI DEMO (TEMPLAT), BUKAN AI
-                      </div>
-                    )}
-
-                    <div className="border-l-4 border-[#003BFF] pl-5 py-1">
-                      <p className="font-sans text-base md:text-lg leading-relaxed text-black font-normal whitespace-pre-wrap select-text">
-                        {typedNarrative}
-                      </p>
-                    </div>
-
-                    <div className="border-t border-black/10 pt-4 flex flex-wrap items-center justify-between gap-2 font-mono-tech text-[10px] text-black/50">
-                      <div className="flex items-center gap-1.5">
-                        <Globe className="w-3.5 h-3.5" />
-                        <span>BAHASA: {selectedLang === "id" ? "INDONESIA" : "ENGLISH"}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-[#003BFF] font-bold">
-                        <Check className="w-3.5 h-3.5" />
-                        <span>SESUAI ANGKA DETERMINISTIK (BEBAS HALUSINASI)</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Penafian Wajib Bantuan AI */}
-              <div className="border-t border-black bg-[#FFFDE6] px-5 py-3 font-mono-tech text-[11px] text-black/85 flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-[#003BFF] shrink-0" />
-                <span>
-                  <strong>Penafian:</strong> Interpretasi ini dibantu AI. Periksa kembali sebelum dipakai.
-                </span>
-              </div>
-            </div>
+              {/* Panel Narasi Kesimpulan dengan Gaya Neo-Brutalist Terstruktur (Sama seperti Tab 4) */}
+              <NarrativePanel
+                narrative={currentNarrative}
+                selectedLang={selectedLang}
+                onChangeLang={(lang) => {
+                  setSelectedLang(lang);
+                  if (!analysis.narasi?.[lang]) {
+                    onRequestNarrative(lang);
+                  }
+                }}
+                onRefresh={() => onRequestNarrative(selectedLang)}
+                onCopy={handleCopyNarrative}
+                isRefreshing={isRequestingNarrative}
+                status={analysis.status}
+                isDemoMode={isDemoMode}
+              />
             </div>
           )}
 
-          {/* KONTEN TAB 4: CONTOH KASUS (FR-14) */}
-          {activeTab === "kasus" && hasCaseStudy && (
+          {/* KONTEN TAB 4: REKOMENDASI AKSI NYATA TERPISAH */}
+          {activeTab === "rekomendasi" && (
             <div className="space-y-4">
               {/* Penjelasan Fungsi & Hubungan dengan Dataset */}
-              <div className="border border-black bg-[#F3FAF7] p-4 flex items-start gap-3 shadow-[3px_3px_0px_#000000]">
+              <div className="border border-black bg-[#F0FDF4] p-4 flex items-start gap-3 shadow-[3px_3px_0px_#000000]">
                 <div className="w-8 h-8 bg-[#00D084] border border-black text-black flex items-center justify-center shrink-0">
-                  <HelpCircle className="w-4 h-4 text-black" />
+                  <Lightbulb className="w-4 h-4 text-black" />
                 </div>
                 <div className="space-y-1">
                   <div className="font-mono-tech text-xs font-bold text-black uppercase">
-                    UNTUK APA CONTOH KASUS INI & BAGAIMANA HUBUNGANNYA DENGAN HASIL ANALISIS?
+                    UNTUK APA TAB REKOMENDASI AKSI INI & BAGAIMANA HUBUNGANNYA DENGAN DATASET ANDA?
                   </div>
                   <p className="font-sans text-xs text-black/80 leading-relaxed">
-                    Bagian ini menjembatani angka statistik kalkulasi teknis yang kaku dengan <strong>situasi nyata di kehidupan sehari-hari</strong> (seperti sekolah, perkantoran, atau bisnis).
-                    <strong> Hubungannya dengan hasil analisis:</strong> Membantu Anda maupun pembaca awam memahami makna dan dampak praktis dari data Anda—misalnya apa dampak nyata dari nilai rata-rata tersebut terhadap performa siswa atau keputusan praktis yang perlu diambil, disajikan dalam bentuk cerita analogi yang mudah dipahami tanpa perlu pusing dengan rumus rumit.
+                    Tab ini menjawab pertanyaan: <em>&ldquo;Setelah melihat hasil angka ini, langkah konkret apa yang harus dilakukan?&rdquo;</em>. Sistem menyajikan <strong>rekomendasi aksi nyata, strategi intervensi, dan fokus prioritas</strong> yang relevan langsung dengan variabel data Anda untuk memandu pengambilan keputusan nyata di lapangan.
                   </p>
                 </div>
               </div>
@@ -462,7 +320,7 @@ export const ResultStep: React.FC<ResultStepProps> = ({
                   className="px-4 py-2.5 border border-black bg-white hover:bg-[#F4F4F4] transition-colors font-mono-tech text-xs font-bold flex items-center gap-2"
                 >
                   <Copy className="w-3.5 h-3.5" />
-                  <span>Salin Narasi</span>
+                  <span>Salin Kesimpulan</span>
                 </button>
               )}
             </div>

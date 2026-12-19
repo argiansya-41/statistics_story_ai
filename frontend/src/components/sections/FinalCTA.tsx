@@ -148,56 +148,21 @@ export const FinalCTA: React.FC<FinalCTAProps> = ({ lang }) => {
 
         {/* 4. Tiga Kolom Fakta Teknis Membentang Penuh Lebar Kontainer (Spanning Full Width) */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-12 w-full mt-4">
-          {/* Kolom 1 */}
-          <div className="flex flex-col border-t border-white/20 pt-6">
-            <div className="flex items-baseline gap-3 mb-2">
-              <span className="font-display text-4xl sm:text-5xl font-normal leading-none tracking-[-0.035em] text-[#EBEB00]">
-                4
-              </span>
-              <h3 className="font-mono-tech text-xs tracking-widest text-white font-bold">
-                {lang === "id" ? "JENIS ANALISIS" : "TYPES OF ANALYSIS"}
-              </h3>
+          {t.facts.map((fact) => (
+            <div key={fact.label} className="flex flex-col border-t border-white/20 pt-6">
+              <div className="flex items-baseline gap-3 mb-2">
+                <span className="font-display text-4xl sm:text-5xl font-normal leading-none tracking-[-0.035em] text-[#EBEB00]">
+                  {fact.value}
+                </span>
+                <h3 className="font-mono-tech text-xs tracking-widest text-white font-bold">
+                  {fact.label}
+                </h3>
+              </div>
+              <p className="font-sans text-sm sm:text-base text-white/70 leading-relaxed">
+                {fact.description}
+              </p>
             </div>
-            <p className="font-sans text-sm sm:text-base text-white/70 leading-relaxed">
-              {lang === "id"
-                ? "Komparatif, Asosiatif, Korelasi, dan Deskriptif dengan validasi otomatis dan uji asumsi prasyarat tanpa perlu rumus manual."
-                : "Comparative, Associative, Correlation, and Descriptive with automatic assumption checks and instant validation."}
-            </p>
-          </div>
-
-          {/* Kolom 2 */}
-          <div className="flex flex-col border-t border-white/20 pt-6">
-            <div className="flex items-baseline gap-3 mb-2">
-              <span className="font-display text-4xl sm:text-5xl font-normal leading-none tracking-[-0.035em] text-[#EBEB00]">
-                2
-              </span>
-              <h3 className="font-mono-tech text-xs tracking-widest text-white font-bold">
-                {lang === "id" ? "BAHASA NARASI" : "NARRATIVE LANGUAGES"}
-              </h3>
-            </div>
-            <p className="font-sans text-sm sm:text-base text-white/70 leading-relaxed">
-              {lang === "id"
-                ? "Narasi interpretatif ilmiah lengkap dalam Bahasa Indonesia akademik formal dan English standard, siap salin ke skripsi atau jurnal."
-                : "Complete scientific interpretations in formal academic Indonesian and standard English, publication-ready."}
-            </p>
-          </div>
-
-          {/* Kolom 3 */}
-          <div className="flex flex-col border-t border-white/20 pt-6">
-            <div className="flex items-baseline gap-3 mb-2">
-              <span className="font-display text-4xl sm:text-5xl font-normal leading-none tracking-[-0.035em] text-[#EBEB00]">
-                3
-              </span>
-              <h3 className="font-mono-tech text-xs tracking-widest text-white font-bold">
-                {lang === "id" ? "JENIS GRAFIK" : "CHART TYPES"}
-              </h3>
-            </div>
-            <p className="font-sans text-sm sm:text-base text-white/70 leading-relaxed">
-              {lang === "id"
-                ? "Visualisasi grafik publikasi presisi: histogram distribusi frekuensi, scatter plot deterministik, dan diagram batang proporsional."
-                : "High-precision publication charts: frequency histograms, deterministic scatter plots, and proportional bar charts."}
-            </p>
-          </div>
+          ))}
         </div>
 
         {/* 5. Rel Panggung Maskot & Petunjuk Interaksi */}

@@ -4,14 +4,16 @@ import '../theme/app_colors.dart';
 import 'premium/premium_widgets.dart';
 import '../../features/analysis/screens/new_analysis_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
+import '../../features/pivot/screens/pivot_studio_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 
 /// AppShell Konsisten & Mewah untuk Seluruh Halaman Mobile (Soft Neo-Brutalism)
 /// Menyediakan TopBar Neo-Brutalist dan PillBottomNav Kapsul Biru-Kuning
-/// dengan 4 menu utama: Dasbor, Analisis Baru, Riwayat, dan Profil.
+/// dengan 5 menu utama: Dasbor, Uji Statistik, Pivot, Riwayat, dan Profil.
 class MobileAppShell extends StatefulWidget {
   final Widget body;
-  final String currentRoute; // 'dasbor', 'analisis_baru', 'riwayat', 'profil'
+  final String
+      currentRoute; // 'dasbor', 'analisis_baru', 'pivot', 'riwayat', 'profil'
   final bool showBackButton;
   final VoidCallback? onBackPressed;
   final List<Widget>? extraActions;
@@ -51,6 +53,11 @@ class _MobileAppShellState extends State<MobileAppShell> {
     } else if (route == 'analisis_baru') {
       Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const NewAnalysisScreen()),
+      );
+    } else if (route == 'pivot') {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const PivotStudioScreen()),
+        (r) => false,
       );
     } else if (route == 'riwayat') {
       Navigator.of(context).pushAndRemoveUntil(
@@ -183,8 +190,15 @@ class _MobileAppShellState extends State<MobileAppShell> {
         ),
         PillNavItem(
           keyName: 'analisis_baru',
-          label: 'Analisis Baru',
-          icon: Icons.add_circle_outline_rounded,
+          label: 'Uji Statistik',
+          icon: Icons.analytics_outlined,
+          activeIcon: Icons.analytics_rounded,
+        ),
+        PillNavItem(
+          keyName: 'pivot',
+          label: 'Pivot',
+          icon: Icons.pivot_table_chart_outlined,
+          activeIcon: Icons.pivot_table_chart_rounded,
         ),
         PillNavItem(
           keyName: 'riwayat',

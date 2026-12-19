@@ -7,6 +7,7 @@ import { useSession } from "@/lib/session";
 import { api } from "@/lib/api/analysesApi";
 import type { AnalysisRecord, AnalysisType } from "@/lib/types/analysis";
 import { Mascot } from "@/components/ui/Mascot";
+import { formatTanggalLokal } from "@/lib/dateUtils";
 import {
   PlusCircle,
   FolderClock,
@@ -95,7 +96,7 @@ export default function DasborPage() {
       title: "Regresi Sederhana",
       summary: "Membuat perkiraan atau prediksi nilai di masa depan berdasarkan faktor tertentu (misalnya: menebak nilai ujian jika seseorang belajar selama X jam).",
       req: "Untuk apa: Memprediksi nilai variabel Y dan mengukur seberapa besar pengaruh variabel X.",
-      accent: "#003BFF",
+      accent: "#000000",
       icon: TrendingUp,
     },
   ];
@@ -349,11 +350,7 @@ export default function DasborPage() {
                         {rec.jenis_analisis.replace("_", " ")}
                       </td>
                       <td className="py-3.5 text-black/50">
-                        {new Date(rec.tanggal).toLocaleDateString("id-ID", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                        {formatTanggalLokal(rec.tanggal, false)}
                       </td>
                       <td className="py-3.5">
                         <span

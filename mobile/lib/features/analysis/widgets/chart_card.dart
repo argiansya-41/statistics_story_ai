@@ -1,6 +1,8 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/premium/premium_widgets.dart';
 
 /// Kartu Visualisasi Grafik Statistik Modern Standar (fl_chart)
 /// Tampilan bersih, ilmiah, dan akademis (serasi dengan versi desktop web).
@@ -43,68 +45,69 @@ class _ChartCardState extends State<ChartCard> {
   Widget build(BuildContext context) {
     final visList = widget.visualisasi ?? [];
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(10),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(18),
+    final safeIndex =
+        visList.isNotEmpty && _activeChartIndex < visList.length
+            ? _activeChartIndex
+            : 0;
+    final activeSpec = visList.isNotEmpty
+        ? Map<String, dynamic>.from(visList[safeIndex] as Map)
+        : null;
+    final activeChartType = (activeSpec?['jenis_grafik'] ??
+            (widget.jenisAnalisis == 'korelasi' ||
+                    widget.jenisAnalisis == 'regresi'
+                ? 'scatter'
+                : 'batang'))
+        .toString()
+        .toLowerCase();
+    final activeLabelX = activeSpec?['label_x']?.toString() ??
+        (activeChartType == 'scatter'
+            ? 'Variabel X'
+            : (activeChartType == 'histogram' ? 'Interval Nilai' : 'Metrik'));
+    final activeLabelY = activeSpec?['label_y']?.toString() ??
+        (activeChartType == 'histogram' ? 'Frekuensi' : 'Nilai');
+
+    return StackedCard(
+      layerColors: const [AppColors.blue, AppColors.yellow],
+      offsetStep: const Offset(4, 4),
+      radius: 22,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header Bersih & Modern
+          // Header Bersih & Selaras dengan Soft Neo-Brutalism
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.bar_chart_rounded,
-                      size: 20,
-                      color: Color(0xFF2563EB),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'VISUALISASI GRAFIK',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF1E293B),
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                ],
-              ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(6),
+                  color: AppColors.blueSoft,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.ink, width: 1.6),
                 ),
+                child: Icon(
+                  activeChartType == 'scatter'
+                      ? Icons.show_chart_rounded
+                      : Icons.bar_chart_rounded,
+                  size: 18,
+                  color: AppColors.blue,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
                 child: Text(
-                  'STANDAR AKADEMIS',
-                  style: GoogleFonts.inter(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF64748B),
-                    letterSpacing: 0.5,
+                  'VISUALISASI GRAFIK',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink,
+                    letterSpacing: 0.3,
                   ),
                 ),
+              ),
+              const StatChip(
+                label: 'STANDAR AKADEMIS',
+                variant: StatChipVariant.neutral,
+                fontSize: 9.5,
               ),
             ],
           ),
@@ -128,19 +131,16 @@ class _ChartCardState extends State<ChartCard> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: isActive
-                              ? const Color(0xFF2563EB)
-                              : const Color(0xFFF1F5F9),
+                          color: isActive ? AppColors.yellow : AppColors.bg,
                           borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.ink, width: 1.4),
                         ),
                         child: Text(
                           title.toString(),
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: isActive
-                                ? Colors.white
-                                : const Color(0xFF475569),
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink,
                           ),
                         ),
                       ),
@@ -155,7 +155,7 @@ class _ChartCardState extends State<ChartCard> {
 
           // Area Grafik dengan Animasi Masuk Halus
           SizedBox(
-            height: 275,
+            height: 270,
             child: TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0.0, end: 1.0),
               duration: const Duration(milliseconds: 700),
@@ -167,6 +167,48 @@ class _ChartCardState extends State<ChartCard> {
                 );
               },
             ),
+          ),
+
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: Color(0xFFE2E8F0), width: 1.2),
+              ),
+            ),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Text(
+                  'Sumbu X: $activeLabelX',
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.muted,
+                  ),
+                ),
+                Text(
+                  'Sumbu Y: $activeLabelY',
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+          // Panduan Praktis Cara Membaca Grafik (ramah orang awam)
+          _buildChartExplanationGuide(
+            chartType: activeChartType,
+            labelX: activeLabelX,
+            labelY: activeLabelY,
           ),
         ],
       ),
@@ -414,7 +456,8 @@ class _ChartCardState extends State<ChartCard> {
                 ),
                 children: [
                   TextSpan(
-                    text: 'Nilai: ${rod.toY.toInt()}',
+                    text:
+                        'Nilai: ${rod.toY % 1 == 0 ? rod.toY.toInt().toString() : rod.toY.toStringAsFixed(2)}',
                     style: GoogleFonts.inter(
                       color: const Color(0xFF2563EB),
                       fontWeight: FontWeight.w700,
@@ -655,6 +698,292 @@ class _ChartCardState extends State<ChartCard> {
       kategori: [label1, label2],
       nilai: [val1, val2],
       subtitle: 'Perbandingan Rata-rata Dua Kelompok',
+    );
+  }
+
+  Widget _buildChartExplanationGuide({
+    required String chartType,
+    required String labelX,
+    required String labelY,
+  }) {
+    String intro;
+    List<({Color color, String title, String body, bool highlight})> cards;
+    String quickConclusion;
+
+    if (chartType == 'scatter') {
+      intro =
+          'Grafik Diagram Tebar (Scatter Plot) ini memetakan setiap baris data menjadi titik koordinat berdasarkan $labelX (sumbu bawah) dan $labelY (sumbu kiri):';
+      cards = [
+        (
+          color: const Color(0xFF2563EB),
+          title: '1. Titik-Titik Biru',
+          body:
+              'Setiap 1 bulatan biru mewakili 1 data observasi. Makin ke kanan, nilai $labelX makin tinggi; makin ke atas, nilai $labelY makin tinggi.',
+          highlight: false,
+        ),
+        (
+          color: const Color(0xFFEF4444),
+          title: '2. Arah Pola Sebaran',
+          body:
+              'Bila titik menanjak ke kanan atas artinya hubungan positif (searah). Bila menurun ke kanan bawah artinya hubungan negatif (berlawanan).',
+          highlight: false,
+        ),
+        (
+          color: const Color(0xFF2563EB),
+          title: '3. Kerapatan Titik',
+          body:
+              'Makin rapat dan rapi titik membentuk garis lurus, makin erat dan konsisten keterkaitan kedua variabel tersebut.',
+          highlight: true,
+        ),
+      ];
+      quickConclusion =
+          'Anda bisa langsung melihat arah dan keeratan hubungan antara $labelX dan $labelY hanya dari sebaran titiknya.';
+    } else if (chartType == 'histogram') {
+      intro =
+          'Grafik Histogram Distribusi ini memetakan bagaimana sebaran seluruh nilai $labelX dari yang terendah sampai tertinggi:';
+      cards = const [
+        (
+          color: Color(0xFF3B82F6),
+          title: '1. Batang & Frekuensi',
+          body:
+              'Sumbu bawah (X) membagi nilai ke dalam rentang kelompok. Tinggi batang menunjukkan berapa banyak data yang masuk ke rentang tersebut.',
+          highlight: false,
+        ),
+        (
+          color: Color(0xFFDC2626),
+          title: '2. Posisi Rata-Rata (Mean)',
+          body:
+              'Angka Rata-rata (Mean) menandai titik pusat data. Bila batang tertinggi berada di sekitar Mean, mayoritas data berada di nilai tengah.',
+          highlight: false,
+        ),
+        (
+          color: Color(0xFF2563EB),
+          title: '3. Bentuk Lonceng Normal',
+          body:
+              'Bentuk grafik yang tinggi di tengah dan melandai di kiri-kanan menandakan data tersebar seimbang dan alami.',
+          highlight: true,
+        ),
+      ];
+      quickConclusion =
+          'Mayoritas data berkumpul di rentang nilai tengah, sementara hanya sebagian kecil yang berada di nilai sangat rendah atau sangat tinggi.';
+    } else if (widget.jenisAnalisis == 'deskriptif') {
+      intro =
+          'Grafik Batang Ringkasan ini membandingkan angka-angka kunci dari hasil statistik deskriptif (Minimum, Median, Mean, dan Maksimum):';
+      cards = const [
+        (
+          color: Color(0xFF3B82F6),
+          title: '1. Ketinggian Batang',
+          body:
+              'Setiap batang mewakili satu ukuran statistik. Makin tinggi batangnya, makin besar nilai angka pada ukuran tersebut.',
+          highlight: false,
+        ),
+        (
+          color: Color(0xFF10B981),
+          title: '2. Rentang Min–Maks',
+          body:
+              'Bandingkan tinggi batang Minimum dan Maksimum untuk melihat seberapa lebar jarak antara nilai terendah dan tertinggi.',
+          highlight: false,
+        ),
+        (
+          color: Color(0xFF2563EB),
+          title: '3. Keseimbangan Data',
+          body:
+              'Jika tinggi batang Median dan Mean hampir sejajar, artinya sebaran data cukup simetris tanpa banyak nilai ekstrem.',
+          highlight: true,
+        ),
+      ];
+      quickConclusion =
+          'Anda bisa langsung membaca titik terendah, pusat data (Median/Mean), dan titik tertinggi secara visual tanpa pusing melihat tabel mentah.';
+    } else {
+      intro =
+          'Grafik Batang Perbandingan ini membandingkan capaian nilai rata-rata antara kelompok yang diuji:';
+      cards = const [
+        (
+          color: Color(0xFF3B82F6),
+          title: '1. Ketinggian Batang',
+          body:
+              'Setiap batang mewakili nilai rata-rata dari satu kelompok. Makin tinggi batang, makin tinggi skor rata-rata yang diperoleh.',
+          highlight: false,
+        ),
+        (
+          color: Color(0xFF10B981),
+          title: '2. Selisih Antar Kelompok',
+          body:
+              'Jarak perbedaan tinggi antar batang memperlihatkan seberapa besar kesenjangan performa kelompok pertama dan kedua.',
+          highlight: false,
+        ),
+        (
+          color: Color(0xFF2563EB),
+          title: '3. Uji Nyata Ilmiah',
+          body:
+              'Perbedaan tinggi batang dibuktikan secara ilmiah lewat nilai p-value di Tab 01 untuk memastikan bukan faktor kebetulan.',
+          highlight: true,
+        ),
+      ];
+      quickConclusion =
+          'Anda bisa langsung mengetahui kelompok mana yang lebih unggul secara visual tanpa harus bingung membaca tabel angka mentah.';
+    }
+
+    return Container(
+      padding: const EdgeInsets.only(top: 14),
+      decoration: const BoxDecoration(
+        border: Border(
+          top: BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: AppColors.yellow,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: AppColors.ink, width: 1.2),
+                ),
+                child: const Icon(
+                  Icons.lightbulb_outline_rounded,
+                  size: 14,
+                  color: AppColors.ink,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'CARA MEMBACA GRAFIK INI',
+                  style: GoogleFonts.jetBrainsMono(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  'RAMAH PEMULA',
+                  style: GoogleFonts.jetBrainsMono(
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            intro,
+            style: GoogleFonts.inter(
+              fontSize: 11.5,
+              height: 1.45,
+              color: AppColors.ink.withValues(alpha: 0.85),
+            ),
+          ),
+          const SizedBox(height: 10),
+          ...cards.map(
+            (c) => Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: c.highlight
+                    ? const Color(0xFFEFF6FF)
+                    : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: c.highlight
+                      ? const Color(0xFF93C5FD)
+                      : const Color(0xFFE2E8F0),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: c.color,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          c.title.toUpperCase(),
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: c.highlight
+                                ? const Color(0xFF1E3A8A)
+                                : AppColors.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    c.body,
+                    style: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      height: 1.42,
+                      color: AppColors.ink.withValues(alpha: 0.82),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFFBEB),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFFCD34D)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.check_circle_outline_rounded,
+                  size: 15,
+                  color: Color(0xFF059669),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: RichText(
+                    text: TextSpan(
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        height: 1.42,
+                        color: AppColors.ink,
+                      ),
+                      children: [
+                        const TextSpan(
+                          text: 'Kesimpulan Cepat: ',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        TextSpan(text: quickConclusion),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

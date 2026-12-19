@@ -94,7 +94,7 @@ export interface ContentData {
     ctaPrimary: string;
     ctaSecondary: string;
     mascotHint: string;
-    facts: { value: string; label: string }[];
+    facts: { value: string; label: string; description: string }[];
   };
   footer: {
     tagline: string;
@@ -122,19 +122,19 @@ export const content: Record<Language, ContentData> = {
       menuClose: "TUTUP",
     },
     hero: {
-      tag: "SISTEM INTERPRETASI STATISTIK CERDAS",
+      tag: "UJI STATISTIK & PIVOT INTERAKTIF",
       headline: "Ubah angka menjadi cerita.",
       subheadline:
-        "Statistics Story AI membaca hasil analisis statistikmu, lalu menjelaskannya dalam narasi, grafik, dan contoh kasus nyata, dalam bahasa Indonesia atau Inggris.",
+        "Statistics Story AI membantu kamu menjalankan uji statistik, menyusun PivotTable & grafik interaktif, lalu menjelaskannya dalam narasi dwibahasa dan rekomendasi aksi nyata.",
       ctaPrimary: "Coba Sekarang",
       ctaSecondary: "Lihat cara kerjanya",
-      statsBadge: "MODEL RAG TERVERIFIKASI · PUSTAKA SCIPY/STATSMODELS",
+      statsBadge: "UJI STATISTIK SCIPY · PIVOT & GRAFIK INTERAKTIF · AI VISION",
     },
     problem: {
       sectionTag: "PERSPEKTIF",
       question: "Bagaimana kalau setiap hasil statistik bisa menjelaskan dirinya sendiri?",
       context:
-        "Mahasiswa umumnya sudah bisa menghitung mean, uji t, korelasi, dan regresi dengan SPSS, Excel, atau Python. Namun kesulitannya ada pada menerjemahkan angka dan tabel output menjadi kesimpulan yang bermakna dan akurat untuk laporan atau skripsi.",
+        "Banyak mahasiswa dan pengguna data sudah memiliki tabel mentah atau angka hasil hitung dari SPSS maupun kalkulator. Kesulitannya ada pada merangkum data lewat PivotTable, memilih grafik yang tepat, lalu menerjemahkan angka dan output uji menjadi kesimpulan yang jelas untuk laporan atau skripsi.",
       linkText: "Pelajari cara kerjanya",
       pillars: [
         {
@@ -143,54 +143,54 @@ export const content: Record<Language, ContentData> = {
           badge: "BERMAKNA",
           title: "Kesimpulan Siap Pakai",
           description:
-            "Dari p-value, koefisien regresi, dan R² menjadi kesimpulan bahasa alami yang siap kamu tuliskan di laporan dan skripsi.",
+            "Dari mean, p-value, R², hingga ringkasan PivotTable menjadi narasi bahasa alami dwibahasa dan rekomendasi aksi yang siap kamu masukkan ke laporan.",
         },
         {
           id: "terpercaya",
           color: "red",
-          badge: "TERPERCAYA",
-          title: "Bebas Halusinasi",
+          badge: "AKURAT",
+          title: "Berbasis Angka Nyata",
           description:
-            "Penjelasan hanya bersumber dari panduan interpretasi statistik yang valid, bukan karangan bebas model AI.",
+            "Seluruh angka dihitung secara deterministik oleh mesin statistik (SciPy) dan PivotEngine, lalu dinarasikan berdasarkan hasil aktualmu — bukan tebakan bebas AI.",
         },
         {
           id: "terjangkau",
           color: "yellow",
-          badge: "TERJANGKAU",
+          badge: "PRAKTIS",
           title: "Tanpa Kode & Rumit",
           description:
-            "Cukup upload CSV/Excel atau ketik data langsung. Dapatkan grafik dan narasi tanpa perlu menguasai sintaks SPSS atau skrip.",
+            "Unggah CSV/Excel, foto tabel lewat AI Vision, ketik manual, atau masukkan angka siap pakai. Susun PivotTable dan grafik interaktif tanpa sintaks atau rumus.",
         },
       ],
     },
     byDesign: {
       sectionTag: "ARSITEKTUR PRODUK",
-      title: "Statistik, dirancang untuk dipahami",
+      title: "Dua ruang kerja, satu cerita data",
       subtitle:
-        "Hitungan memakai pustaka komputasi standar, sementara narasi dipandu oleh sumber literatur statistik yang bisa dipertanggungjawabkan.",
+        "Pilih uji statistik deterministik untuk pembuktian angka, atau Pivot & Grafik untuk merangkum tabel besar — semuanya langsung disertai narasi yang mudah dipahami.",
       blocks: [
         {
-          tag: "KOMPUTASI PRESISI",
-          title: "Analisis by Design",
+          tag: "UJI STATISTIK & SIAP PAKAI",
+          title: "Uji Statistik",
           description:
-            "Perhitungan otomatis dan deterministik menggunakan SciPy dan statsmodels untuk statistik deskriptif, uji t (independent & paired), korelasi Pearson, dan regresi linear sederhana.",
+            "Hitung statistik deskriptif, uji t Welch dua kelompok, korelasi Pearson, dan regresi linear sederhana dengan SciPy — dari data mentah maupun input angka hasil hitung siap pakai.",
           features: [
-            "Validasi otomatis tipe data & outlier",
-            "Uji asumsi normalitas & linieritas",
-            "Keluaran tabel parameter p-value & R² standar",
+            "Dukung data mentah (CSV/Excel/AI Vision) & statistik siap pakai",
+            "Kartu metrik dilengkapi penjelasan awam & langkah rumus",
+            "Narasi AI dwibahasa (ID & EN) plus rekomendasi aksi nyata",
           ],
-          cta: "Lihat analisis",
+          cta: "Lihat simulasi",
           ctaHref: "#demo",
         },
         {
-          tag: "RETRIEVAL-AUGMENTED GENERATION",
-          title: "Narasi by Design",
+          tag: "PIVOTTABLE & PIVOTCHART STUDIO",
+          title: "Pivot & Grafik",
           description:
-            "Pipeline RAG menerjemahkan parameter angka menjadi narasi interpretatif berstruktur akademis, dilengkapi visualisasi grafik dinamis (scatter plot, histogram, diagram batang) dan analogi kasus nyata.",
+            "Susun PivotTable secara drag-and-drop, eksplorasi 9 kategori grafik dalam jendela melayang dengan tooltip angka pasti, lalu buat narasi AI untuk tabel maupun tiap grafik.",
           features: [
-            "Penjelasan terpandu panduan statistik resmi",
-            "Dukungan penuh dwibahasa (ID & EN)",
-            "Penolakan otomatis pertanyaan di luar cakupan data",
+            "Filters, Columns, Rows, & Values (Sum, Avg, Count, Min, Max)",
+            "9 kategori grafik (17 varian) dengan garis bantu & tooltip hover",
+            "Narasi AI per grafik, multi-window, & ekspor tabel (.csv)",
           ],
           cta: "Coba sekarang",
           ctaHref: "#mulai",
@@ -200,21 +200,23 @@ export const content: Record<Language, ContentData> = {
     demo: {
       sectionTag: "SIMULASI INTERAKTIF",
       title: "Eksplorasi Alur Kerja Antarmuka",
-      subtitle: "Lihat bagaimana data mentah ditransformasikan seketika menjadi visualisasi dan narasi.",
+      subtitle:
+        "Lihat bagaimana data mentah, angka siap pakai, dan ringkasan PivotTable berubah seketika menjadi grafik dan narasi.",
       disclaimer: "Ilustrasi antarmuka produk & simulasi data interaktif.",
       analysisOptions: [
         "Regresi Linear Sederhana",
-        "Uji t Independen",
+        "Uji t Welch",
         "Korelasi Pearson",
         "Statistik Deskriptif",
+        "Pivot & Grafik",
       ],
       sampleDataLabel: "DATASET: PENGARUH JAM BELAJAR (X) TERHADAP SKOR UJIAN (Y)",
       resultLabel: "NARASI INTERPRETASI OTOMATIS",
       narrationText:
         "Terdapat pengaruh positif dan signifikan secara statistik antara Jam Belajar (X) terhadap Skor Ujian (Y), dengan koefisien regresi b = 4.25 (t = 3.84, p = 0.003 < 0.05). Nilai R² = 0.68 menunjukkan bahwa 68% variasi nilai ujian dapat dijelaskan oleh durasi belajar. Setiap penambahan satu jam belajar diprediksi meningkatkan nilai ujian sebesar 4.25 poin.",
-      caseStudyTitle: "CONTOH KASUS & ANALOGI NYATA",
+      caseStudyTitle: "REKOMENDASI AKSI NYATA",
       caseStudyText:
-        "Ibaratkan jam belajar seperti waktu latihan seorang musisi sebelum konser: setiap jam latihan terfokus secara konsisten meningkatkan kepastian dan ketepatan nada saat tampil di atas panggung.",
+        "Fokuskan pendampingan belajar bagi siswa dengan durasi belajar di bawah rata-rata, lalu buat jadwal belajar terukur per minggu untuk menargetkan kenaikan skor ujian secara bertahap.",
       regenerateText: "Simulasikan Ulang Analisis",
     },
     quote: {
@@ -233,11 +235,11 @@ export const content: Record<Language, ContentData> = {
           category: "PENGGUNA UTAMA",
           title: "Mahasiswa",
           description:
-            "Pahami hasil statistik untuk laporan praktikum, tugas akhir, dan skripsi tanpa takut salah menafsirkan angka.",
+            "Pahami hasil uji statistik dan ringkasan PivotTable untuk laporan praktikum, tugas akhir, dan skripsi tanpa bingung membaca tabel angka.",
           points: [
-            "Membedakan arti p-value < 0.05 vs tidak signifikan",
-            "Menuliskan paragraf pembahasan skripsi dengan tepat",
-            "Ekspor visualisasi grafik siap pakai untuk dokumen",
+            "Memahami arti p-value, R², & hasil uji t tanpa salah tafsir",
+            "Merangkum tabel data kuliah lewat PivotTable & grafik interaktif",
+            "Menulis pembahasan & rekomendasi aksi siap pakai untuk laporan",
           ],
           linkText: "Pelajari lebih lanjut",
         },
@@ -245,11 +247,11 @@ export const content: Record<Language, ContentData> = {
           category: "PENGGUNA SEKUNDER",
           title: "Dosen & Peneliti Pemula",
           description:
-            "Alat bantu demonstrasi interpretasi cepat di kelas statistik dan pemahaman komprehensif atas output komputasi data.",
+            "Alat bantu demonstrasi interpretasi cepat di kelas, eksplorasi tabel dengan PivotTable, dan narasi otomatis untuk angka hasil hitung siap pakai.",
           points: [
-            "Bahan ajar interpretasi visual interaktif di kelas",
-            "Validasi cepat pemahaman mahasiswa bimbingan",
-            "Eksplorasi awal hubungan variabel penelitian",
+            "Media ajar interaktif untuk uji statistik & PivotChart",
+            "Narasikan cepat angka siap pakai dari SPSS atau kalkulator",
+            "Eksplorasi pola kategori & tren data dengan tooltip angka pasti",
           ],
           linkText: "Pelajari lebih lanjut",
         },
@@ -288,18 +290,34 @@ export const content: Record<Language, ContentData> = {
     finalCta: {
       title: "Ubah angkamu menjadi cerita hari ini.",
       subtitle:
-        "Unggah data, pilih analisis, lalu dapatkan narasi interpretatif lengkap dengan grafik dan contoh kasus nyata.",
+        "Unggah tabel CSV/Excel, foto tabel, atau masukkan angka siap pakai — lalu jelajahi Uji Statistik, PivotTable, grafik interaktif, dan narasi AI.",
       ctaPrimary: "Coba Sekarang",
       ctaSecondary: "Lihat cara kerjanya",
       mascotHint: "Klik kami untuk melihat ekspresi yang berbeda-beda.",
       facts: [
-        { value: "4", label: "JENIS ANALISIS" },
-        { value: "2", label: "BAHASA NARASI" },
-        { value: "3", label: "JENIS GRAFIK" },
+        {
+          value: "4",
+          label: "UJI STATISTIK",
+          description:
+            "Deskriptif, Uji t Welch, Korelasi Pearson, dan Regresi Linear sederhana — bisa dari data mentah maupun angka statistik siap pakai.",
+        },
+        {
+          value: "2",
+          label: "BAHASA NARASI",
+          description:
+            "Narasi interpretatif terstruktur dan rekomendasi aksi nyata dalam Bahasa Indonesia serta English, siap disalin ke laporan.",
+        },
+        {
+          value: "9",
+          label: "KATEGORI GRAFIK",
+          description:
+            "Column, Line, Pie, Bar, Area, Scatter, Histogram, Combo, hingga Treemap (17 varian PivotChart) lengkap dengan tooltip angka pasti.",
+        },
       ],
     },
     footer: {
-      tagline: "Menghubungkan komputasi statistik presisi dengan narasi interpretatif yang manusiawi.",
+      tagline:
+        "Menghubungkan komputasi statistik presisi dan eksplorasi PivotTable dengan narasi interpretatif yang mudah dipahami.",
       builtBy: "DIBUAT OLEH TIM BOCIL SIGMA · SEKOLAH VOKASI UNS",
       copyright: "© Statistics Story AI 2026. Hak Cipta Dilindungi.",
       privacyPolicy: "Kebijakan Privasi",
@@ -327,75 +345,75 @@ export const content: Record<Language, ContentData> = {
       menuClose: "CLOSE",
     },
     hero: {
-      tag: "INTELLIGENT STATISTICAL INTERPRETATION SYSTEM",
+      tag: "STATISTICAL TESTING & INTERACTIVE PIVOT",
       headline: "Turn numbers into stories.",
       subheadline:
-        "Statistics Story AI reads your statistical analysis output and explains it in structured narratives, automatic charts, and real-world analogies, in Indonesian or English.",
+        "Statistics Story AI helps you run statistical tests, build interactive PivotTables & charts, and explain them in bilingual narratives with actionable recommendations.",
       ctaPrimary: "Try Now",
       ctaSecondary: "See how it works",
-      statsBadge: "VERIFIED RAG PIPELINE · SCIPY & STATSMODELS COMPLIANT",
+      statsBadge: "SCIPY STATS ENGINE · PIVOT & INTERACTIVE CHARTS · AI VISION",
     },
     problem: {
       sectionTag: "PERSPECTIVE",
       question: "What if every statistical result could explain itself?",
       context:
-        "Students can calculate means, t-tests, correlations, and regressions using SPSS, Excel, or Python. Yet the greatest bottleneck is translating raw numbers and output tables into meaningful, sound conclusions for reports or theses.",
+        "Many students and data users already have raw tables or precomputed numbers from SPSS or calculators. The real challenge is summarizing data with PivotTables, picking the right charts, and turning test outputs into clear conclusions for reports or theses.",
       linkText: "Learn how it works",
       pillars: [
         {
           id: "bermakna",
           color: "blue",
           badge: "MEANINGFUL",
-          title: "Publication-Ready Insights",
+          title: "Ready-to-Use Insights",
           description:
-            "From p-values, regression coefficients, and R² to articulate natural language narratives ready for your reports.",
+            "Turn means, p-values, R², and PivotTable summaries into bilingual natural-language narratives and actionable steps ready for your reports.",
         },
         {
           id: "terpercaya",
           color: "red",
-          badge: "TRUSTWORTHY",
-          title: "Grounded & Hallucination-Free",
+          badge: "ACCURATE",
+          title: "Grounded in Real Numbers",
           description:
-            "Explanations are strictly sourced from statistical interpretation guidelines, not fabricated by LLMs.",
+            "Every figure is computed deterministically by SciPy and PivotEngine, then narrated directly from your actual results — never fabricated by AI.",
         },
         {
           id: "terjangkau",
           color: "yellow",
-          badge: "ACCESSIBLE",
+          badge: "PRACTICAL",
           title: "Code-Free Simplicity",
           description:
-            "Simply upload CSV/Excel or type data directly. Generate charts and interpretations without mastering complex scripts.",
+            "Upload CSV/Excel, snap a table with AI Vision, type data, or enter ready-made stats. Build PivotTables and interactive charts with zero code.",
         },
       ],
     },
     byDesign: {
       sectionTag: "PRODUCT ARCHITECTURE",
-      title: "Statistics, designed to be understood",
+      title: "Two workspaces, one data story",
       subtitle:
-        "Calculations leverage industry-standard computing libraries, while narratives are grounded in verifiable statistical literature.",
+        "Run deterministic statistical tests for hypothesis checking, or Pivot & Charts to explore large tables — all paired with clear AI narratives.",
       blocks: [
         {
-          tag: "PRECISION COMPUTING",
-          title: "Analysis by Design",
+          tag: "STATISTICAL TESTS & READY STATS",
+          title: "Statistical Tests",
           description:
-            "Deterministic, automated computation powered by SciPy and statsmodels for descriptive statistics, independent & paired t-tests, Pearson correlation, and simple linear regression.",
+            "Compute descriptive statistics, Welch's two-group t-test, Pearson correlation, and simple linear regression with SciPy — from raw data or precomputed ready-made stats.",
           features: [
-            "Automated data type checking & outlier scanning",
-            "Normality & linearity assumption validation",
-            "Standard p-value and R² output tables",
+            "Supports raw tables (CSV/Excel/AI Vision) & ready-made stats",
+            "Metric cards include plain-language guides & formula steps",
+            "Bilingual AI narrative (ID & EN) with actionable takeaways",
           ],
-          cta: "Explore analysis",
+          cta: "View simulation",
           ctaHref: "#demo",
         },
         {
-          tag: "RETRIEVAL-AUGMENTED GENERATION",
-          title: "Narrative by Design",
+          tag: "PIVOTTABLE & PIVOTCHART STUDIO",
+          title: "Pivot & Charts",
           description:
-            "A grounded RAG pipeline translates quantitative parameters into clear academic prose, accompanied by dynamic visualizations (scatter plots, histograms, bar charts) and relatable analogies.",
+            "Build PivotTables via drag-and-drop, explore 9 chart categories in floating windows with exact hover tooltips, and generate AI narratives for the table or each chart.",
           features: [
-            "Strictly verified domain literature retrieval",
-            "Full bilingual support (English & Indonesian)",
-            "Automatic out-of-scope question rejection",
+            "Filters, Columns, Rows, & Values (Sum, Avg, Count, Min, Max)",
+            "9 chart categories (17 variants) with guide lines & hover tooltips",
+            "Per-chart AI narrative, multi-window canvas, & CSV export",
           ],
           cta: "Try now",
           ctaHref: "#mulai",
@@ -405,21 +423,23 @@ export const content: Record<Language, ContentData> = {
     demo: {
       sectionTag: "INTERACTIVE DEMO",
       title: "Interactive Workflow Simulation",
-      subtitle: "Experience how raw analytical data transforms instantly into visual charts and intuitive narrative prose.",
+      subtitle:
+        "See how raw data, ready-made stats, and PivotTable summaries transform instantly into charts and readable narratives.",
       disclaimer: "Product interface illustration & data simulation.",
       analysisOptions: [
         "Simple Linear Regression",
-        "Independent t-Test",
+        "Welch t-Test",
         "Pearson Correlation",
         "Descriptive Statistics",
+        "Pivot & Charts",
       ],
       sampleDataLabel: "DATASET: STUDY HOURS (X) VS EXAM SCORE (Y)",
       resultLabel: "AUTOMATED INTERPRETATIVE NARRATIVE",
       narrationText:
         "There is a statistically significant positive effect of Study Hours (X) on Exam Score (Y), with regression coefficient b = 4.25 (t = 3.84, p = 0.003 < 0.05). The R² of 0.68 indicates that 68% of the variance in exam score is explained by study hours. Each additional hour of study is associated with an expected increase of 4.25 points.",
-      caseStudyTitle: "CASE STUDY & INTUITIVE ANALOGY",
+      caseStudyTitle: "ACTIONABLE RECOMMENDATIONS",
       caseStudyText:
-        "Think of study hours like rehearsal time before a piano recital: each dedicated hour methodically sharpens pitch precision and performance confidence on stage.",
+        "Prioritize targeted study support for students below the average study time, and set measurable weekly study targets to lift exam scores step by step.",
       regenerateText: "Re-run Simulation",
     },
     quote: {
@@ -438,11 +458,11 @@ export const content: Record<Language, ContentData> = {
           category: "PRIMARY USERS",
           title: "Students",
           description:
-            "Confidently interpret statistical findings for lab reports, assignments, and undergraduate theses without misconstruing significance.",
+            "Confidently interpret statistical tests and PivotTable summaries for lab reports, assignments, and theses without guessing what tables mean.",
           points: [
-            "Clarify p-value < 0.05 vs non-significant findings",
-            "Draft clear academic discussion sections",
-            "Export publication-ready charts",
+            "Understand p-values, R², & t-test results clearly",
+            "Summarize class datasets with interactive PivotTables & charts",
+            "Draft discussion sections & actionable recommendations faster",
           ],
           linkText: "Learn more",
         },
@@ -450,11 +470,11 @@ export const content: Record<Language, ContentData> = {
           category: "SECONDARY USERS",
           title: "Instructors & Novice Researchers",
           description:
-            "A fast demonstrative tool for classroom interpretation and accelerated validation of computational analysis outputs.",
+            "A practical teaching aid for visual demonstrations, PivotTable exploration, and instant narratives from precomputed statistics.",
           points: [
-            "Interactive visual teaching aid for classes",
-            "Accelerate student advising and draft reviews",
-            "Quick exploratory screening of variable trends",
+            "Interactive classroom visual aid for stats & PivotCharts",
+            "Quickly narrate ready-made outputs from SPSS or calculators",
+            "Explore category patterns & trends with exact hover tooltips",
           ],
           linkText: "Learn more",
         },
@@ -493,18 +513,34 @@ export const content: Record<Language, ContentData> = {
     finalCta: {
       title: "Turn your numbers into a story today.",
       subtitle:
-        "Upload your data, pick an analysis, and get an interpretive narrative with charts and real-world examples.",
+        "Upload CSV/Excel, snap a table, or enter ready-made stats — then explore Statistical Tests, PivotTables, interactive charts, and AI narratives.",
       ctaPrimary: "Try it now",
       ctaSecondary: "See how it works",
       mascotHint: "Click us to see different expressions.",
       facts: [
-        { value: "4", label: "TYPES OF ANALYSIS" },
-        { value: "2", label: "NARRATIVE LANGUAGES" },
-        { value: "3", label: "CHART TYPES" },
+        {
+          value: "4",
+          label: "STATISTICAL TESTS",
+          description:
+            "Descriptive, Welch t-test, Pearson correlation, and simple linear regression — from raw datasets or ready-made summary stats.",
+        },
+        {
+          value: "2",
+          label: "NARRATIVE LANGUAGES",
+          description:
+            "Structured interpretations and actionable recommendations in both Indonesian and English, ready for your reports.",
+        },
+        {
+          value: "9",
+          label: "CHART CATEGORIES",
+          description:
+            "Column, Line, Pie, Bar, Area, Scatter, Histogram, Combo, and Treemap (17 PivotChart variants) with exact hover tooltips.",
+        },
       ],
     },
     footer: {
-      tagline: "Bridging rigorous statistical computation with humane, insightful narrative.",
+      tagline:
+        "Bridging rigorous statistical computation and interactive PivotTable exploration with clear, approachable narratives.",
       builtBy: "BUILT BY TEAM BOCIL SIGMA · UNS VOCATIONAL SCHOOL",
       copyright: "© Statistics Story AI 2026. All rights reserved.",
       privacyPolicy: "Privacy Policy",

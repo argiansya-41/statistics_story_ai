@@ -39,7 +39,7 @@ class PillBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -59,8 +59,8 @@ class PillBottomNav extends StatelessWidget {
 
           // Kapsul Utama Biru
           Container(
-            height: 68,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            height: 66,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             decoration: BoxDecoration(
               color: AppColors.blue,
               borderRadius: BorderRadius.circular(36),
@@ -91,7 +91,7 @@ class PillBottomNav extends StatelessWidget {
         curve: Curves.easeOutBack,
         transform: Matrix4.translationValues(0, isActive ? -4 : 0, 0),
         padding: EdgeInsets.symmetric(
-          horizontal: isActive ? 14 : 12,
+          horizontal: isActive ? 11 : 8,
           vertical: 6,
         ),
         decoration: BoxDecoration(
@@ -134,10 +134,10 @@ class PillBottomNav extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12.5,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w800,
                     color: AppColors.ink,
-                    letterSpacing: 0.2,
+                    letterSpacing: 0.1,
                   ),
                 ),
               ),

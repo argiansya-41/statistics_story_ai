@@ -388,7 +388,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             ],
           ),
 
-          // Floating Action Button "Analisis Baru" Berdenyut Halus
+          // Floating Action Button "Uji Statistik" Berdenyut Halus
           Positioned(
             bottom: 16,
             right: 20,
@@ -731,7 +731,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   title: 'Belum Ada Riwayat Tersimpan',
                   description:
                       'Unggah berkas CSV atau pilih metode pengujian di atas untuk membuat analisis pertama Anda.',
-                  actionLabel: 'Mulai Analisis Baru',
+                  actionLabel: 'Mulai Uji Statistik',
                   onAction: () => _navigateToNewAnalysis(),
                 )
               : Column(

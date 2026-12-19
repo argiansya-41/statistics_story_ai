@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/mobile_app_shell.dart';
 import '../../../core/widgets/premium/premium_widgets.dart';
 import '../../auth/widgets/helm_mascot.dart';
+import '../widgets/ready_stats_form.dart';
 import 'analysis_detail_screen.dart';
 
 class ValidationResult {
@@ -34,13 +35,15 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
       TextEditingController(text: 'Analisis Baru');
 
   // Step 1: Data State
-  String _inputMode = 'sample'; // 'sample', 'file', 'image'
+  String _inputMode = 'sample'; // 'sample', 'file', 'image', 'paste', 'ready'
   String? _pickedFileName;
   List<String> _columns = [];
   List<Map<String, dynamic>> _rows = [];
   String? _dataValidationError;
   bool _isExtractingImage = false;
   bool _isFromImage = false;
+  final TextEditingController _pasteCtrl = TextEditingController();
+  ReadyStatsPayload? _readyPayload;
 
   // Step 2: Config State
   late String _selectedAnalysis; // 'deskriptif', 'uji_t', 'korelasi', 'regresi'
@@ -73,6 +76,7 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
   @override
   void dispose() {
     _sessionNameCtrl.dispose();
+    _pasteCtrl.dispose();
     _bounceCtrl.dispose();
     super.dispose();
   }
@@ -155,6 +159,19 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
   }
 
   ValidationResult _getValidationResult() {
+    if (_inputMode == 'ready') {
+      if (_readyPayload != null && _readyPayload!.isValid) {
+        return const ValidationResult(isValid: true, issues: []);
+      }
+      return ValidationResult(
+        isValid: false,
+        issues: [
+          _readyPayload?.errorMessage ??
+              'Lengkapi angka statistik siap pakai terlebih dahulu.',
+        ],
+      );
+    }
+
     if (_rows.isEmpty) {
       return const ValidationResult(
         isValid: false,
@@ -506,6 +523,92 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
     }
   }
 
+  void _loadPasteExample() {
+    _pasteCtrl.text = 'kelas,nilai\n'
+        'Kelas_A,78\n'
+        'Kelas_A,82\n'
+        'Kelas_A,85\n'
+        'Kelas_A,74\n'
+        'Kelas_B,70\n'
+        'Kelas_B,68\n'
+        'Kelas_B,72\n'
+        'Kelas_B,66';
+    _parsePastedText();
+  }
+
+  void _parsePastedText() {
+    final raw = _pasteCtrl.text.trim();
+    if (raw.isEmpty) {
+      setState(() {
+        _dataValidationError = 'Area teks data tidak boleh kosong.';
+      });
+      return;
+    }
+
+    try {
+      final firstLine = raw.split(RegExp(r'\r?\n')).first;
+      final delimiter = firstLine.contains('\t')
+          ? '\t'
+          : (firstLine.contains(';') ? ';' : ',');
+      final lines = raw
+          .split(RegExp(r'\r?\n'))
+          .map((l) => l.trim())
+          .where((l) => l.isNotEmpty)
+          .toList();
+
+      if (lines.length < 2) {
+        setState(() {
+          _dataValidationError =
+              'Teks minimal harus terdiri dari 1 baris judul kolom dan 1 baris data.';
+        });
+        return;
+      }
+
+      List<List<dynamic>> table;
+      if (delimiter == '\t') {
+        table = lines.map((l) => l.split('\t').map((c) => c.trim()).toList()).toList();
+      } else {
+        table = Csv(fieldDelimiter: delimiter).decode(raw);
+      }
+
+      if (table.length < 2) {
+        setState(() {
+          _dataValidationError =
+              'Format teks tabel belum valid. Gunakan pemisah koma, titik koma, atau tab.';
+        });
+        return;
+      }
+
+      final headers = table.first.map((e) => e.toString().trim()).toList();
+      final parsedRows = <Map<String, dynamic>>[];
+      for (int i = 1; i < table.length; i++) {
+        final row = table[i];
+        if (row.every((c) => c.toString().trim().isEmpty)) continue;
+        final map = <String, dynamic>{};
+        for (int j = 0; j < headers.length; j++) {
+          final rawCell = j < row.length ? row[j].toString().trim() : '';
+          final asNum = num.tryParse(rawCell);
+          map[headers[j]] = asNum ?? rawCell;
+        }
+        parsedRows.add(map);
+      }
+
+      setState(() {
+        _inputMode = 'paste';
+        _isFromImage = false;
+        _pickedFileName = 'Data Tempel Manual';
+        _columns = headers;
+        _rows = parsedRows;
+        _dataValidationError = null;
+        _autoPickColumnsForType(_selectedAnalysis);
+      });
+    } catch (e) {
+      setState(() {
+        _dataValidationError = 'Gagal memproses teks tabel: $e';
+      });
+    }
+  }
+
   Future<void> _startPipeline() async {
     final validation = _getValidationResult();
     if (!validation.isValid) {
@@ -532,16 +635,33 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
       final session = await ApiService()
           .createAnalysisSession(_sessionNameCtrl.text.trim());
 
+      final isReadyMode = _inputMode == 'ready' && _readyPayload != null;
+      final activeAnalysisType =
+          isReadyMode ? _readyPayload!.jenis : _selectedAnalysis;
+
       setState(() => _pipelineStage = 1);
-      await ApiService().submitDatasetJson(
-        analysisId: session.id,
-        rows: _rows,
-        datasetName: _pickedFileName ?? 'Dataset Analisis',
-        formatData: _isFromImage ? 'image' : 'manual',
-      );
+      if (isReadyMode) {
+        await ApiService().submitReadyStats(
+          analysisId: session.id,
+          readyStatsPayload: _readyPayload!.payload!,
+          jenisAnalisis: activeAnalysisType,
+        );
+      } else {
+        await ApiService().submitDatasetJson(
+          analysisId: session.id,
+          rows: _rows,
+          datasetName: _pickedFileName ?? 'Dataset Analisis',
+          formatData: _isFromImage ? 'image' : 'manual',
+        );
+      }
 
       Map<String, dynamic> configJson = {};
-      if (_selectedAnalysis == 'deskriptif') {
+      if (isReadyMode) {
+        configJson = {
+          'ready_stats_mode': true,
+          'jenis': activeAnalysisType,
+        };
+      } else if (_selectedAnalysis == 'deskriptif') {
         configJson = {
           'kolom_ringkasan': [_selectedCol1 ?? _columns.first]
         };
@@ -564,7 +684,7 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
 
       await ApiService().saveAnalysisConfig(
         analysisId: session.id,
-        jenisAnalisis: _selectedAnalysis,
+        jenisAnalisis: activeAnalysisType,
         configJson: configJson,
       );
 
@@ -613,8 +733,8 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
           children: [
             // Header Judul Halaman
             const SectionHeader(
-              title: 'Pipeline Analisis Baru',
-              subtitle: 'Ikuti 3 langkah mudah untuk menghasilkan cerita data',
+              title: 'Uji Statistik',
+              subtitle: 'Pilih data mentah atau angka siap pakai dalam 3 langkah mudah',
             ),
             const SizedBox(height: 18),
 
@@ -784,9 +904,124 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _sourcePillButton(
+                label: 'TEMPEL DATA',
+                icon: Icons.content_paste_rounded,
+                isActive: _inputMode == 'paste',
+                onTap: () => setState(() {
+                  _inputMode = 'paste';
+                  _isFromImage = false;
+                  _dataValidationError = null;
+                }),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _sourcePillButton(
+                label: 'SIAP PAKAI',
+                icon: Icons.fact_check_outlined,
+                isActive: _inputMode == 'ready',
+                onTap: () => setState(() {
+                  _inputMode = 'ready';
+                  _isFromImage = false;
+                  _dataValidationError = null;
+                }),
+              ),
+            ),
+          ],
+        ),
 
         const SizedBox(height: 16),
 
+        if (_inputMode == 'ready')
+          ReadyStatsForm(
+            initialJenis: _selectedAnalysis,
+            onChanged: (payload) {
+              setState(() {
+                _readyPayload = payload;
+                _selectedAnalysis = payload.jenis;
+              });
+            },
+          )
+        else if (_inputMode == 'paste')
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.ink, width: 2.2),
+              boxShadow: const [
+                BoxShadow(
+                  color: AppColors.yellow,
+                  offset: Offset(4, 4),
+                  blurRadius: 0,
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'TEMPEL TEKS CSV / TSV',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _loadPasteExample,
+                      child: Text(
+                        '+ Contoh Data',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.blue,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                TextField(
+                  controller: _pasteCtrl,
+                  maxLines: 6,
+                  style: GoogleFonts.jetBrainsMono(fontSize: 11.5),
+                  decoration: InputDecoration(
+                    hintText: 'kelas,nilai\nKelas_A,82\nKelas_B,76',
+                    filled: true,
+                    fillColor: AppColors.bg,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.ink, width: 1.4),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.ink, width: 1.4),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.blue, width: 2.0),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                PrimaryButton(
+                  label: 'PROSES TEKS TABEL',
+                  variant: ButtonVariant.blue,
+                  onPressed: _parsePastedText,
+                ),
+              ],
+            ),
+          )
+        else
         // Area Upload CSV / Gambar Bergaris Putus-putus dengan Efek Bounce
         ScaleTransition(
           scale: _bounceAnim,
@@ -1021,8 +1256,8 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
 
         const SizedBox(height: 18),
 
-        // Preview Baris Data
-        if (_rows.isNotEmpty) ...[
+        // Preview Baris Data (hanya untuk data mentah)
+        if (_inputMode != 'ready' && _rows.isNotEmpty) ...[
           Text(
             'PRATINJAU DATASET (5 BARIS PERTAMA)',
             style: GoogleFonts.plusJakartaSans(
@@ -1090,7 +1325,9 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
         PrimaryButton(
           label: 'LANJUT KE KONFIGURASI ➔',
           variant: ButtonVariant.yellow,
-          isDisabled: _rows.isEmpty,
+          isDisabled: _inputMode == 'ready'
+              ? !(_readyPayload?.isValid ?? false)
+              : _rows.isEmpty,
           onPressed: () => setState(() => _currentStep = 2),
         ),
       ],
@@ -1199,9 +1436,11 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
 
         const SizedBox(height: 20),
 
-        // Dynamic Column Pickers
+        // Dynamic Column Pickers (atau ringkasan untuk Statistik Siap Pakai)
         Text(
-          'PILIHAN VARIABEL KOLOM',
+          _inputMode == 'ready'
+              ? 'RINGKASAN ANGKA SIAP PAKAI'
+              : 'PILIHAN VARIABEL KOLOM',
           style: GoogleFonts.plusJakartaSans(
             fontSize: 12,
             fontWeight: FontWeight.w800,
@@ -1210,7 +1449,60 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
         ),
         const SizedBox(height: 10),
 
-        if (_selectedAnalysis == 'deskriptif') ...[
+        if (_inputMode == 'ready') ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.ink, width: 1.8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Jenis uji mengikuti input pada Langkah 1. Tidak perlu memilih kolom tabel mentah.',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: AppColors.muted,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ...(_readyPayload?.summaryItems ?? const []).map(
+                  (entry) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          entry.key,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            entry.value,
+                            textAlign: TextAlign.right,
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.blue,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ] else if (_selectedAnalysis == 'deskriptif') ...[
           _buildColumnDropdown(
             label: 'Kolom Numerik yang Dianalisis',
             value: _selectedCol1,
@@ -1282,7 +1574,9 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
               Expanded(
                 child: Text(
                   validation.isValid
-                      ? 'Dataset dan variabel memenuhi seluruh kriteria pengujian statistik.'
+                      ? (_inputMode == 'ready'
+                          ? 'Angka statistik siap pakai memenuhi syarat dan siap dinarasikan.'
+                          : 'Dataset dan variabel memenuhi seluruh kriteria pengujian statistik.')
                       : validation.issues.first,
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
@@ -1333,16 +1627,21 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
     required Color color,
   }) {
     final isSelected = _selectedAnalysis == type;
+    final isLockedByReady = _inputMode == 'ready' && !isSelected;
 
     return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        setState(() {
-          _selectedAnalysis = type;
-          _autoPickColumnsForType(type);
-        });
-      },
-      child: Container(
+      onTap: isLockedByReady
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              setState(() {
+                _selectedAnalysis = type;
+                _autoPickColumnsForType(type);
+              });
+            },
+      child: Opacity(
+        opacity: isLockedByReady ? 0.45 : 1.0,
+        child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.yellowSoft : Colors.white,
@@ -1409,6 +1708,7 @@ class _NewAnalysisScreenState extends State<NewAnalysisScreen>
               size: 22,
             ),
           ],
+        ),
         ),
       ),
     );

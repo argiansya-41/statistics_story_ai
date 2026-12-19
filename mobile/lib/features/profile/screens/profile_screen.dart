@@ -7,6 +7,7 @@ import '../../../core/widgets/premium/premium_widgets.dart';
 import '../../analysis/screens/new_analysis_screen.dart';
 import '../../auth/screens/auth_screen.dart';
 import '../../dashboard/screens/dashboard_screen.dart';
+import '../../pivot/screens/pivot_studio_screen.dart';
 
 /// Halaman Profil Pengguna Khusus Mobile (Dedicated Profile Screen)
 /// Menyediakan ringkasan akun, statistik penggunaan, info institusi,
@@ -278,13 +279,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _buildMenuCard(
                 icon: Icons.add_chart_rounded,
                 iconColor: AppColors.blue,
-                title: 'Mulai Analisis Baru',
-                description: 'Unggah dataset CSV/Excel dan jalankan uji statistik',
+                title: 'Mulai Uji Statistik',
+                description: 'Unggah CSV/Excel, foto tabel, atau input angka siap pakai',
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => const NewAnalysisScreen(),
                     ),
+                  );
+                },
+              ),
+
+              const SizedBox(height: 10),
+
+              _buildMenuCard(
+                icon: Icons.pivot_table_chart_rounded,
+                iconColor: AppColors.blue,
+                title: 'Pivot & Grafik',
+                description: 'Susun PivotTable, grafik interaktif & narasi AI',
+                onTap: () {
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(
+                      builder: (_) => const PivotStudioScreen(),
+                    ),
+                    (r) => false,
                   );
                 },
               ),

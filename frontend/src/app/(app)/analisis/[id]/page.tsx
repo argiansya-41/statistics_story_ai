@@ -10,6 +10,7 @@ import { DataStep } from "@/components/analysis/DataStep";
 import { ConfigStep } from "@/components/analysis/ConfigStep";
 import { ResultStep } from "@/components/analysis/ResultStep";
 import { Lock, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { formatTanggalLokal } from "@/lib/dateUtils";
 
 export default function WorkspaceAnalisisPage({
   params,
@@ -285,20 +286,24 @@ export default function WorkspaceAnalisisPage({
           <div className="flex items-center gap-2 font-mono-tech text-xs text-black/50">
             <span>ID SESI: #{analysis.id_analisis}</span>
             <span>·</span>
-            <span>
-              {new Date(analysis.tanggal).toLocaleDateString("id-ID", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              })}
-            </span>
+            <span>{formatTanggalLokal(analysis.tanggal, false)}</span>
           </div>
         </div>
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="font-mono-tech text-[10px] uppercase font-bold px-2 py-0.5 bg-[#003BFF] text-white border border-black">
+              <span
+                className={`font-mono-tech text-[10px] uppercase font-bold px-2 py-0.5 border border-black ${
+                  analysis.jenis_analisis === "deskriptif"
+                    ? "bg-[#003BFF] text-white"
+                    : analysis.jenis_analisis === "uji_t"
+                    ? "bg-[#FF2E2E] text-white"
+                    : analysis.jenis_analisis === "korelasi"
+                    ? "bg-[#EBEB00] text-black"
+                    : "bg-black text-white"
+                }`}
+              >
                 {analysis.jenis_analisis.replace("_", " ")}
               </span>
               {isLocked && (
@@ -414,7 +419,11 @@ export default function WorkspaceAnalisisPage({
         analysis.dataset_input ? (
           <ConfigStep
             dataset={analysis.dataset_input}
-            initialType={preselectedJenis || analysis.jenis_analisis}
+            initialType={
+              analysis.dataset_input.sumber_input === "siap_pakai"
+                ? (analysis.jenis_analisis || preselectedJenis)
+                : (preselectedJenis || analysis.jenis_analisis)
+            }
             initialConfig={analysis.config_json}
             isLocked={isLocked}
             onSaveConfig={handleSaveConfig}

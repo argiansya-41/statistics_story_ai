@@ -9,6 +9,7 @@ import { MascotWorld } from "@/components/mascot/MascotWorld";
 import {
   LayoutDashboard,
   PlusSquare,
+  TableProperties,
   History,
   LogOut,
   Menu,
@@ -50,9 +51,15 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     },
     {
       href: "/analisis/baru",
-      label: "Analisis Baru",
+      label: "Uji Statistik",
       icon: PlusSquare,
       active: pathname === "/analisis/baru" || (pathname.startsWith("/analisis/") && !pathname.includes("/riwayat")),
+    },
+    {
+      href: "/analitik",
+      label: "Pivot & Grafik",
+      icon: TableProperties,
+      active: pathname === "/analitik" || pathname.startsWith("/analitik/"),
     },
     {
       href: "/riwayat",
