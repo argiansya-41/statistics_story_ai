@@ -34,7 +34,6 @@ statistics_story_ai/
 │   │   └── features/             # Fitur Splash, Auth, Dasbor, Analisis, Showcase
 │   ├── assets/decor/             # Aset visual SVG dekoratif
 │   └── pubspec.yaml              # Dependensi Flutter
-├── SKPL_Statistics_Story_AI.md   # Dokumen Spesifikasi Kebutuhan Perangkat Lunak (SRS)
 ├── run-backend.bat               # Skrip praktis peluncur server backend
 ├── run-frontend.bat              # Skrip praktis peluncur aplikasi frontend web
 ├── run-mobile.bat                # Skrip praktis peluncur aplikasi mobile
