@@ -17,7 +17,6 @@ statistics_story_ai/
 │   │   ├── data/                 # Konten multi-bahasa & skrip maskot
 │   │   └── lib/                  # Utilitas, validasi, & client helper API
 │   ├── public/                   # Aset statis publik
-│   ├── docs/                     # Dokumentasi teknis & audit paritas
 │   ├── package.json
 │   ├── tsconfig.json
 │   ├── next.config.ts
@@ -34,7 +33,6 @@ statistics_story_ai/
 │   │   ├── core/                 # Tema, network, storage, dan widget premium
 │   │   └── features/             # Fitur Splash, Auth, Dasbor, Analisis, Showcase
 │   ├── assets/decor/             # Aset visual SVG dekoratif
-│   ├── docs/                     # Referensi desain & dokumentasi mobile
 │   └── pubspec.yaml              # Dependensi Flutter
 ├── SKPL_Statistics_Story_AI.md   # Dokumen Spesifikasi Kebutuhan Perangkat Lunak (SRS)
 ├── run-backend.bat               # Skrip praktis peluncur server backend
